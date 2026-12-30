@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-30T09:32:58Z",
+  "updatedAt": "2026-12-30T12:23:23Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -789,7 +789,7 @@
     },
     {
       "task": "PRIOR-PROFILE-READ-CAP (RP-QUALIFICATION-ARTIFACT-130 / RP-CHALLENGER-V5-124)",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-30T09:32:58Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-fjvvtk",
@@ -800,7 +800,24 @@
         "test/qualification-public-report.test.cjs"
       ],
       "note": "v5PriorProfileResearch was held at its 2,000-read cap. Each archived key is now downloaded once: 2,804 reads need 698 downloads, with identical evidence (probe run 52719716075). ChatGPT's reader files are unchanged.",
-      "next": "First paper-grade run on merged code publishes v5PriorProfileResearch with status research_evaluated. Then release."
+      "next": "Accepted: paper-grade run 52731937575 on merged code published v5PriorProfileResearch with status research_evaluated (2,804 reads, 70,311 rows).",
+      "prs": [
+        1758
+      ]
+    },
+    {
+      "task": "NFL-PARTICIPATION-RESEARCH-MEMORY",
+      "status": "active",
+      "claimedAt": "2026-12-30T12:23:23Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-n0c814",
+      "paths": [
+        ".github/workflows/nfl-participation-research.yml",
+        "scripts/evaluate-nfl-participation-challengers.cjs",
+        "test/nfl-participation-research.test.cjs"
+      ],
+      "note": "Scheduled run 52745095429 ran out of memory at 4 GB. The job now loads NFL history only (identical NFL rows; live heap 2,608 to 82 MB) and has the 12 GB limit of the other settlement reports.",
+      "next": "One run on merged main finishes and logs nfl_participation_research_run_v1. Then release."
     }
   ],
   "handoffs": [
@@ -1316,35 +1333,33 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-30T09:32:58Z",
-    "task": "Qualification report: prior-profile section no longer stops at its read cap",
+    "at": "2026-12-30T12:23:23Z",
+    "task": "NFL participation research ran out of memory",
     "paths": [
-      "scripts/report-model-qualification.cjs",
-      "src/qualification-public-report.cjs"
+      ".github/workflows/nfl-participation-research.yml",
+      "scripts/evaluate-nfl-participation-challengers.cjs",
+      "test/nfl-participation-research.test.cjs"
     ],
-    "branch": "claude/project-thread-fjvvtk",
-    "lastVerified": "Probe run 52719716075: identical evidence digest, 698 downloads instead of 2,804. Backlog 8,018, none overdue.",
+    "branch": "claude/project-thread-n0c814",
+    "lastVerified": "20 local tests pass; NFL history digest identical on 22 snapshots. Backlog 8,018, none overdue.",
     "running": [
-      52681372109,
-      52718381826
+      52743854544
     ],
-    "nextSafeStep": "Read v5PriorProfileResearch in the first paper-grade run on merged code, then the next full V3 and V4 reports.",
+    "nextSafeStep": "Read the first participation run on merged code, then the next full V3 and V4 reports.",
     "previous": {
-      "at": "2026-12-30T06:17:08Z",
-      "task": "NBA validation job installs pdftotext for the official injury report",
+      "at": "2026-12-30T09:32:58Z",
+      "task": "Qualification report: prior-profile section no longer stops at its read cap",
       "paths": [
-        ".github/workflows/nba-authorized-research.yml (validation job only)",
-        "scripts/run-nba-private-research-v1.cjs (injury report text step only)",
-        "test/nba-research-pipeline-v1.test.cjs"
+        "scripts/report-model-qualification.cjs",
+        "src/qualification-public-report.cjs"
       ],
-      "branch": "claude/project-thread-zzqwro",
-      "lastVerified": "20 local tests pass; both new tests fail on the previous code. Backlog 14,957, none overdue.",
+      "branch": "claude/project-thread-fjvvtk",
+      "lastVerified": "Probe run 52719716075: identical evidence digest, 698 downloads instead of 2,804. Backlog 8,018, none overdue.",
       "running": [
         52681372109,
-        52688832555,
-        52691592066
+        52718381826
       ],
-      "nextSafeStep": "Read injuryDocument in the next validation run, then the next full V3 and V4 reports."
+      "nextSafeStep": "Read v5PriorProfileResearch in the first paper-grade run on merged code, then the next full V3 and V4 reports."
     }
   }
 }

@@ -93,11 +93,27 @@ test("prior-profile research reuses loaded evidence under a read cap and is cont
  const {profileResearch}=require("../scripts/report-model-qualification.cjs"),t=Date.parse("2026-12-23T20:00:00Z"),heap={available:()=>2e9,collect:()=>{}};
  const snaps=[{}],rows=[{}];let seen;
  const r=await profileResearch({},snaps,rows,t,{...heap,reader:async(a0,s,g,o)=>{seen=[s===snaps,g===rows,o];return {status:"no_verified_feature_rows",results:[]};}});
- a.deepEqual(seen,[true,true,{now:t,days:3,maxReads:2000}]);a.equal(r.status,"no_verified_feature_rows");
+ a.deepEqual(seen,[true,true,{now:t,days:3,maxReads:12000}]);a.equal(r.status,"no_verified_feature_rows");
  const reads=[],empty=await profileResearch({read:async k=>{reads.push(k);return null;}},[],[],t,heap);
  a.equal(empty.status,"no_verified_feature_rows");a.equal(empty.modelApproved,false);a.equal(reads.length,3);
  a.equal((await profileResearch({},[],[],t,{...heap,available:()=>1e8})).status,"skipped_insufficient_heap");
  a.equal((await profileResearch({},[],[],t,{...heap,reader:async()=>{throw Error("x");}})).status,"profile_research_failed");
+});
+
+test("prior-profile research downloads each archived key once and still stops at the download cap",async()=>{
+ const {profileResearch,readOnce}=require("../scripts/report-model-qualification.cjs"),t=Date.parse("2026-12-23T20:00:00Z"),heap={available:()=>2e9,collect:()=>{}};
+ const asked=[],arc={read:async k=>{asked.push(k);return k.startsWith("none")?null:Buffer.from(k);}};
+ const replay=captures=>async a0=>{for(let c=0;c<captures;c++)for(let h=0;h<25;h++)await a0.read((h<20?"none/":"packet/")+h,{missingOk:true});return {status:"research_evaluated",reads:captures*25,results:[]};};
+ const r=await profileResearch(arc,[],[],t,{...heap,reader:replay(200)});
+ a.deepEqual([r.status,r.reads,r.downloads,r.maxDownloads,asked.length],["research_evaluated",5000,25,2000,25]);
+ const few=readOnce(arc,{maxReads:1});await few.read("a");await few.read("a");await a.rejects(few.read("b"),/profile_fit_read_budget/);
+ // Kept bytes are bounded: the least recently used packet leaves first and is downloaded again, missing keys stay known.
+ const small=readOnce({read:async k=>k==="gone"?null:Buffer.alloc(4,k)},{keptBytes:8});
+ for(const k of ["gone","a","b","a","c","a","gone"])await small.read(k,{missingOk:true});a.equal(small.stats.downloads,4);
+ a.equal((await small.read("b")).toString(),"bbbb");a.equal(small.stats.downloads,5);await a.rejects(small.read("gone"),/r2_read_denied/);
+ // A failed download is not remembered.
+ let n=0;const flaky=readOnce({read:async()=>{if(++n===1)throw Error("r2_transport_failed");return Buffer.from("ok");}});
+ await a.rejects(flaky.read("x"),/r2_transport_failed/);a.equal((await flaky.read("x")).toString(),"ok");
 });
 
 test("expanded recovery locates grades in an older third settlement and targets game day rather than only capture day",async()=>{

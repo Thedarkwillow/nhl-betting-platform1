@@ -34,6 +34,7 @@ const STAGES=[
  ["standardConfidenceBands bands",r=>groups(r,"standardConfidenceBands",g=>without(g,"bands"))],
  ["v4V5ConfidenceAudit market-level factors",r=>groups(r,"v4V5ConfidenceAudit",g=>g.market===null||!g.live?g:{...g,live:without(g.live,"factors")})],
  ["v5AdvancedResearch results",r=>Array.isArray(r.v5AdvancedResearch?.results)?{...r,v5AdvancedResearch:{...without(r.v5AdvancedResearch,"results"),resultCount:r.v5AdvancedResearch.results.length}}:r],
+ ["v5PriorProfileResearch results",r=>r.v5PriorProfileResearch?.results?.length?{...r,v5PriorProfileResearch:{...without(r.v5PriorProfileResearch,"results"),resultCount:r.v5PriorProfileResearch.results.length}}:r],
  ["v1V5PairedResearch groups",r=>Array.isArray(r.v1V5PairedResearch?.groups)?{...r,v1V5PairedResearch:{...without(r.v1V5PairedResearch,"groups"),groupCount:r.v1V5PairedResearch.groups.length}}:r],
  ["v4V5ConfidenceAudit market-level groups",r=>{const g=r.v4V5ConfidenceAudit?.groups;if(!Array.isArray(g))return r;
   const kept=g.filter(x=>x.market===null);return kept.length===g.length?r:{...r,v4V5ConfidenceAudit:{...r.v4V5ConfidenceAudit,groups:kept,marketGroupCount:g.length-kept.length}};}],

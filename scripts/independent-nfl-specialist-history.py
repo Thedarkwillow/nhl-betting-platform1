@@ -103,6 +103,9 @@ def save(doc):
         with p.open("xb") as f:f.write(b)
     if hashlib.sha256(p.read_bytes()).hexdigest()!=d:raise ValueError("archive digest")
     return d
+def active_season(at):
+    """An NFL season is named after the year it starts in; its regular season ends in January."""
+    return at.year if at.month>=8 else at.year-1
 def refresh_active(nfl,year):
     old=NATIVE.prior(year);at=now()
     if old and (NATIVE.iso(at)-NATIVE.iso(old["observedAt"])).total_seconds()<6*3600:return {"status":"recent_archive_reused"}
@@ -130,7 +133,7 @@ def refresh_active(nfl,year):
         return {"status":"preserved_existing_archive","stage":stage,"reason":str(e) if str(e) in safe else type(e).__name__}
 def main():
     import nflreadpy as nfl
-    current=datetime.now(timezone.utc).year;years=range(current-3,current+1);result={}
+    current=active_season(datetime.now(timezone.utc));years=range(current-3,current+1);result={}
     refresh=refresh_active(nfl,current)
     for y in years:
         doc=NATIVE.prior(y)

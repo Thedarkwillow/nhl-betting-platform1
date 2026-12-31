@@ -4,7 +4,7 @@ const {archiveFrom,immutable,rosterJoin,providerRow}=require("./morning-board-id
 const {readUnderdogPaper}=require("./morning-underdog-paper-input.cjs");
 const {sameSlot}=require("../src/public-morning-board-proof.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
-const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
+const {ROOT,readDocs,nflSeason}=require("./build-current-prop-nfl-rush-context.cjs");
 const {archive}=require("./report-native-workload-matchup.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const {LEAGUES,fetchLeague}=require("./collect-live-partner-nhl-nfl.cjs");
@@ -44,7 +44,7 @@ function history(root,at,{context=false,sport=null,retainFiles=true}={}){
   if(Number.isSafeInteger(value)&&Number.isFinite(dt(startAt))&&dt(startAt)<dt(availableAt)&&dt(availableAt)<=dt(at))
    out.push({sport,market,playerId:String(playerId),eventId:String(eventId),startAt:iso(startAt),availableAt:iso(availableAt),value,officialFinal:true,...(context?details:{})});
  };
- const active=Number(dayClock(dt(at)).date.slice(0,4));
+ const active=nflSeason(at);
  if(!sport||sport==='NFL')for(const {doc:d} of readDocs(root,[active-3,active-2,active-1,active],{notAfter:at,allowMissing:true,cache:retainFiles?nflFileMemo:null})){
   const games=new Map(d.games.filter(g=>g.completedScoreObserved===true).map(g=>[g.gameId,g]));
   for(const p of d.playerRows){

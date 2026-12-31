@@ -69,7 +69,7 @@ def derive(weekly,doc):
     return out,[[*k,sorted(v)] for k,v in sorted(groups.items())],dict(exclusions)
 def main():
     import nflreadpy as nfl
-    y=datetime.now(timezone.utc).year;summary={}
+    t=datetime.now(timezone.utc);y=t.year if t.month>=8 else t.year-1;summary={}
     for year in range(y-3,y+1):
         d=N["prior"](year)
         if not d:summary[year]={"status":"native_missing"};continue

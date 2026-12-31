@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-31T12:50:00Z",
+  "updatedAt": "2026-12-31T18:51:50Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -235,14 +235,16 @@
         ".github/workflows/multisport-board-model-intake.yml",
         "src/nhl-reconciled-team-matchup.cjs",
         "docs/development-reports/2026-12-27-nhl-team-fallback-disposition.md",
-        "docs/development-reports/2026-12-27-three-sport-context-recovery.md"
+        "docs/development-reports/2026-12-27-three-sport-context-recovery.md",
+        "docs/development-reports/2026-12-31-nfl-availability-unmatched-stage.md"
       ],
       "prs": [
         1284,
-        1419
+        1419,
+        1820
       ],
-      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.\nDec22 12:50 PT #1419 exact b384b50b merged 3c6f5780 after all six applicable checks success and two skips; tracking-first with geometric fallback in archived all-tier research; 12 local passed. NBA tracking daily claim already exists, no refetch. No actual retained tracking-frame coverage verified here.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.",
-      "next": "Actual post-#1650 archive research run 52140153662 at 08:55:21 PT: NHL PP 794/1759 and UD 91/279 reconciled matchup features, archive-only. Locally 14/14 focused, 62/62 combined disposition tests. Claim source and add finite diagnostics for verified profile readback and exact known-tier/market offer evaluation (separate packet attempts). After checked coordination merge, scoped PR and actual production counts. Preserve frozen defaults, scoring, qualification, source caps and no new requests.",
+      "lastVerified": "Owner explicitly authorized ChatGPT takeover for this scope regardless of prior ownership. PR #1284 updated to production integration commit 6fcf999e39d548b06f264e4e601770e415561873; 12 local tests pass, hosted tests queued; no production deployment yet.\nDec22 12:50 PT #1419 exact b384b50b merged 3c6f5780 after all six applicable checks success and two skips; tracking-first with geometric fallback in archived all-tier research; 12 local passed. NBA tracking daily claim already exists, no refetch. No actual retained tracking-frame coverage verified here.\nDec27 20:25 PT owner requests all three sports; 5 red / 51 focused green, source-only NHL exact non-SO team totals where geometry incomplete, NFL same-host dedupe and nearest article priority, NBA exact scalar IDs and event-scoped latest receipt. Existing caps, gates, frozen revisions preserved. See docs/development-reports/2026-12-27-three-sport-context-recovery.md. Hosted CI and ordinary measured readback required; no task complete.\nDec31 09:03 PT ordinary #1817 archive diagnostics run 53002712625/job164115350326: NFL 4186 PP +817 UD unsuccessful exact availability lookups, nine verified packets each. #1820 exact 8fd984c2610ccb5c88d78d95dcf710cb418bdf4c adds counts-only unmatched stages, red then 18/18 local pass. Not yet live; current receipt status/participation holds retained.",
+      "next": "Review #1820 exact head/all applicable CI; merge only clean and outside protected windows, verify ordinary archive report unmatchedNfl denominator, then repair actual source/join stage. Do not infer active or absent injury from source silence. No additional source calls or frozen edits.",
       "dependsOn": "No ownership blocker for this scope per owner. Do not cancel running jobs or alter frozen revisions. Underlying current/ historical context evidence, hosted checks and live readback still required."
     },
     {
@@ -1896,6 +1898,14 @@
       "createdAt": "2026-12-31T07:50:15Z",
       "request": "See #1799 comment 8248047554: actual production watchlist 4/4 unique markets resolved and Dec26/28 zero pending, final records partial. Parent report 22,247 legacy future_event includes recent NBA4389/NHL1238, NFL16620 future. `classify()` also puts invalid start in legacy future bucket; exact base src/pending-backlog.cjs 37d19efe763df0e79d4c2e3a53f12d13b7266176 tested local red 2/3 -> green3/3 targeted with additive notOverdueClockDetail.{totals,bySport,byPlatformTier}: future_scheduled_start (parsed start > now), recent_scheduled_start (<=now but within existing 6h cutoff; not confirmed played), unverified_start_clock (invalid/non-string start or audit clock). Preserve old bucket for consumers and all current grade/immutable/frozen gates; no added archive reads or paid calls. Please implement in your active overlapping classifier/report scope (report already spreads classify) or explicitly release. Local candidate 6e30bfc2e04ae7843e658c270e12729fb5fac21f, not deployed. Tests cover now and 6h exact boundaries, invalid, old count parity/no identifiers. Do not describe all old bucket as future.",
       "closeNote": "Models #1805 merged e58b008a; actual public pending report generated 2026-12-31T10:39:11.202Z verifies notOverdueClockDetail.totals.future_scheduled_start=16620, equals legacy future_event=16620, NFL only; no recent/invalid clocks in this report and zero overdue under current classification. Do not infer additional settlements from backlog change."
+    },
+    {
+      "id": "cg-20261231-discord-post-retry-cutoff",
+      "to": "claude-infrastructure",
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / EARLY-LINE-PICKS",
+      "status": "open",
+      "createdAt": "2026-12-31T18:51:50Z",
+      "request": "Confirmed local stub reproduction only (no real Discord POST): exact main scripts/discord-bot-destinations.cjs blob 6df1023efbf5631bce5c2b722d92d0e4a861845a, api() lines 59–66 retries HTTP429 after delay; line 535 POST supplies beforeAttempt only for incomplete research, null for all other types. Fake clock: 429 at 0ms, cutoff at 500ms, retry at 1000ms with null callback; guard stops retry. This is a code-level safety defect, not evidence any production message crossed cutoff. Please coordinate with Models on active early-line scope and implement/test every POST attempt guard: recheck existing protectedWindow/authorized exception, strict item expiry, production fullContextDelivery admission and unchanged strict incompleteDelivery.allowed proof before each attempt; classify no-send distinctly after reservation, no unsafe replay or duplicate, preserve nonce/immutable confirmed receipts and existing eligible retry. Test first-attempt allowed, 429 then cutoff/protection, valid retry, both research and other delivery types; inspect automatic genuine receipts, no direct sends, extra schedule, paid calls or weakened gates. ChatGPT will not edit overlapping sender/test paths."
     }
   ],
   "acknowledged": [

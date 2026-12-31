@@ -18,6 +18,12 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  // Equivalent official and role archive clocks must not invalidate immutable bytes.
  const alias=[{...games[0],startAt:"2026-12-19T00:00:00.000Z"}];
  const replay=await C.read(arc,alias,clock());a.equal(replay.length,1);a.equal(replay[0].startAt,t);
+ a.deepEqual(replay[0].shots.map(x=>x.goalieId),[null,null,null]);
+ a.deepEqual(replay[0].goalieProof,{revision:"opponent_box_positive_toi_v1",counts:{goalie_box_unmatched:3}});
+ // The actual immutable packet remains byte-for-byte the legacy wire format.
+ const storedReceipt=JSON.parse(s.get("morning/nhl-official-shot-quality-v1/games/"+id+"/receipt.json"));
+ const stored=JSON.parse(s.get("morning/nhl-official-shot-quality-v1/games/"+id+"/"+storedReceipt.digest+".json"));
+ a.deepEqual(stored.shots.map(x=>x.goalieId),[21,11,21]);
  await a.rejects(C.read(arc,[{...games[0],startAt:"2026-12-19T00:00:01Z"}],clock()),/shot_packet_start_instant/);
  await a.rejects(C.read(arc,[{...games[0],teams:["BOS","TOR"]}],clock()),/shot_scope_teams/);
  const prefix="morning/nhl-official-shot-quality-v1/games/"+id;
@@ -188,4 +194,25 @@ test("counts-only shot total reason distinguishes missing and excess reconciled 
   a.throws(()=>S.parse(f.box,f.pbp,meta),{message:"shot_player_totals_"+reason});
  }
  const f=fixture();a.equal(S.parse(f.box,f.pbp,meta).shots.length,3);
+});
+
+test("goalie shot evidence needs exact opposing box identity and positive playing time",()=>{
+ const C=require("../scripts/collect-nhl-shot-quality-context.cjs"),{box,pbp}=fixture(),g=S.parse(box,pbp,meta);
+ box.playerByGameStats.homeTeam.goalies=[{playerId:11,toi:"59:59"}];
+ box.playerByGameStats.awayTeam.goalies=[{playerId:21,toi:"60:00"}];
+ let v=C.goalieView(g,box);a.deepEqual(v.shots.map(x=>x.goalieId),[21,11,21]);a.equal(v.goalieProof.counts.verified,3);
+ for(const [rows,reason] of [
+  [[{playerId:21,toi:"00:00"}],"goalie_box_playing_time_unverified"],
+  [[{playerId:21,toi:"00:60"}],"goalie_box_playing_time_unverified"],
+  [[{playerId:21,toi:"60:00"},{playerId:21,toi:"01:00"}],"goalie_box_ambiguous"],
+  [[],"goalie_box_unmatched"]
+ ]){
+  box.playerByGameStats.awayTeam.goalies=rows;v=C.goalieView(g,box);
+  a.equal(v.shots[0].goalieId,null);a.equal(v.goalieProof.counts[reason],2);a.equal(v.shots[1].goalieId,11);
+ }
+ box.playerByGameStats.homeTeam.goalies.push({playerId:21,toi:"01:00"});
+ v=C.goalieView(g,box);a.equal(v.goalieProof.counts.goalie_box_team_conflict,2);
+ box.playerByGameStats.awayTeam.goalies=[{playerId:10,toi:"01:00"}];
+ v=C.goalieView({...g,shots:[{...g.shots[0],goalieId:10}]},box);a.equal(v.goalieProof.counts.goalie_box_skater_conflict,1);
+ a.deepEqual(g.shots.map(x=>x.goalieId),[21,11,21]);
 });

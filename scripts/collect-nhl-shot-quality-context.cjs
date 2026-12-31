@@ -50,6 +50,24 @@ async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,
  }
  return out;
 }
+// Derive a research view only after exact legacy packet replay. The PBP
+// goalie ID alone does not prove the opposing goalie actually played.
+function goalieView(game,box){
+ const counts={},byId=new Map(),skaters=new Set(game.roster.map(x=>x.id));
+ for(const side of ["home","away"]){
+  const rows=box.playerByGameStats?.[side+"Team"]?.goalies;
+  if(!Array.isArray(rows))continue;
+  for(const row of rows){const id=row?.playerId;if(!Number.isSafeInteger(id)||id<=0)continue;const a=byId.get(id)??[];a.push({team:box[side+"Team"].id,toi:row.toi});byId.set(id,a);}
+ }
+ const shots=game.shots.map(s=>{
+  const matches=byId.get(s.goalieId)??[],r=matches[0];
+  const m=typeof r?.toi==="string"&&/^(\d{1,3}):([0-5]\d)$/.exec(r.toi);
+  const reason=s.goalieId===null?"missing_pbp_goalie":skaters.has(s.goalieId)?"goalie_box_skater_conflict":!matches.length?"goalie_box_unmatched":matches.length!==1?"goalie_box_ambiguous":r.team===s.teamId?"goalie_box_team_conflict":!m||Number(m[1])*60+Number(m[2])<=0?"goalie_box_playing_time_unverified":"verified";
+  counts[reason]=(counts[reason]??0)+1;
+  return reason==="verified"?s:{...s,goalieId:null};
+ });
+ return {...game,shots,goalieProof:{revision:"opponent_box_positive_toi_v1",counts}};
+}
 async function read(a,games,asOf){
  const out=[];for(const game of games){const k=root+game.eventId,p=pp+game.eventId,rb=await a.read(k+"/receipt.json",{missingOk:true});if(!rb)continue;const r=JSON.parse(rb);
   if(r.kind!=="nhl_official_shot_quality_receipt_v1"||!hash(r.digest)||!hash(r.ppDigest)||!Number.isFinite(dt(r.readbackAt)))throw Error("shot_archive_receipt");if(!(dt(r.readbackAt)<=dt(asOf)))continue;
@@ -71,7 +89,7 @@ async function read(a,games,asOf){
   const box=await a.read(p+"/box-"+n.boxDigest),pbp=await a.read(k+"/pbp-"+n.pbpDigest);if(!box||!pbp||sha(box)!==n.boxDigest||sha(pbp)!==n.pbpDigest)throw Error("shot_source_readback");
   const fresh=S.parse(JSON.parse(box),JSON.parse(pbp),{eventId:game.eventId,startAt:n.startAt,boxDigest:n.boxDigest,pbpDigest:n.pbpDigest,readbackAt:n.readbackAt});
   checkTeams(game,fresh);
-  if(JSON.stringify({...fresh,ppDigest:r.ppDigest})!==JSON.stringify(n))throw Error("shot_normalized_readback");if(fresh.roster.length!==36||!fresh.roster.every(x=>pd.rows.some(v=>v.playerId===String(x.id)&&fresh.teams.some(t=>t.id===x.team&&t.code===v.team))))throw Error("shot_pp_readback_roster");out.push({...fresh,ppDigest:r.ppDigest,readbackAt:r.readbackAt});
+  if(JSON.stringify({...fresh,ppDigest:r.ppDigest})!==JSON.stringify(n))throw Error("shot_normalized_readback");if(fresh.roster.length!==36||!fresh.roster.every(x=>pd.rows.some(v=>v.playerId===String(x.id)&&fresh.teams.some(t=>t.id===x.team&&t.code===v.team))))throw Error("shot_pp_readback_roster");out.push({...goalieView(fresh,JSON.parse(box)),ppDigest:r.ppDigest,readbackAt:r.readbackAt});
  }return out;
 }
 // Replay a bounded already-captured source for diagnosis only. Even a
@@ -100,4 +118,4 @@ async function inspectCandidate(a,game,day,asOf){
   return {status:"parser_passed_no_receipt"};
  }catch(e){return {status:"parser_rejected",reason:/^[a-z_0-9]{1,120}$/.test(e?.message??"")?e.message:"shot_source_failed"};}
 }
-module.exports={collect,read,inspectCandidate};
+module.exports={collect,read,inspectCandidate,goalieView};

@@ -110,6 +110,11 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  diagnostic.unscannedMissingGames-=diagnostic.inspectedGames;return {...base,candidateAudit:diagnostic};
  };
  const result=summarize(retained,asOf);Object.assign(report,result.summary);
+ const goalieProof={revision:"opponent_box_positive_toi_v1",verifiedReplayGames:0,counts:{}};
+ for(const g of retained)if(g.goalieProof?.revision===goalieProof.revision){
+  goalieProof.verifiedReplayGames++;for(const [k,n] of Object.entries(g.goalieProof.counts))goalieProof.counts[k]=(goalieProof.counts[k]??0)+n;
+ }
+ report.goalieProof=goalieProof;result.summary.goalieProof=goalieProof;
  // Partial scans may report observed counts, but do not create a reusable packet.
  if(report.unscannedGames||conflicts||Object.keys(report.invalid).length||protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)return diagnosed({...report,status:'archive_scan_partial'});
  if(!result.profiles.length&&!result.defense.length&&result.teamMatchupGames.length<20)return diagnosed({...report,status:'insufficient_verified_profile_history'});

@@ -313,6 +313,17 @@ test("ordinary fallback audits the blank goalie PP clock without accepting a hel
  await assert.rejects(readGoalieCandidate(archive,f.game.id,"2026-12-22T11:59:59Z"),/goalie_candidate_receipt/);
  const pbpKey=base+"/pbp-"+receipt.sources.pbp.sha256,bytes=archive.m.get(pbpKey);
  archive.m.set(pbpKey,Buffer.from("corrupt"));await assert.rejects(readGoalieCandidate(archive,f.game.id,"2026-12-22T12:01:00Z"),/goalie_candidate_digest/);archive.m.set(pbpKey,bytes);
+ // A valid HTTP400 hold is the existing archive-only opportunity to
+ // rehash a retained candidate without waiting for a repeat source request.
+ const heldAt="2026-12-22T12:01:00Z",beforeHold=archive.m.size;
+ const heldReplay=await runArchive({archive,client:async()=>{throw Error("provider called");},seasons:[2026],delayMs:0,maxGames:1,maxRequests:0,now:()=>heldAt});
+ assert.equal(heldReplay.requests,0);assert.equal(heldReplay.stored,0);
+ assert.equal(heldReplay.recentBadRequestSkipped,1);assert.equal(archive.m.size,beforeHold);
+ assert.deepEqual(heldReplay.heldGoalieReplay,{probes:1,missing:0,verifiedCandidate:1,verifiedDiagnostic:0,invalid:0,capSkipped:0});
+ archive.m.set(pbpKey,Buffer.from("tampered"));
+ const heldInvalid=await runArchive({archive,client:async()=>{throw Error("provider called");},seasons:[2026],delayMs:0,maxGames:1,maxRequests:0,now:()=>heldAt});
+ assert.equal(heldInvalid.heldGoalieReplay.invalid,1);assert.equal(heldInvalid.stored,0);
+ assert.equal(heldInvalid.recentBadRequestSkipped,1);assert.equal(heldInvalid.requests,0);archive.m.set(pbpKey,bytes);
  const before=archive.m.size,receiptBytes=archive.m.get(key);
  const replay=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-26T12:00:00Z"});
  assert.equal(replay.officialToiFallback.goalieProofReused,1);assert.equal(replay.officialToiFallback.goalieProofRetained,0);assert.equal(replay.stored,0);assert.equal(replay.requests,6);
@@ -338,6 +349,9 @@ test("ordinary fallback audits the blank goalie PP clock without accepting a hel
  assert.equal(heldRun.http400MarkersVerified,1);assert.equal(heldArchive.m.has(gameKey(f.game.id)),false);
  assert.equal(await readGoalieCandidate(heldArchive,f.game.id,"2026-12-22T12:01:00Z"),null);
  const {readGoalieStrengthDiagnostic}=require("../scripts/collect-nhl-special-teams.cjs");
+ const diagnosticReplay=await runArchive({archive:heldArchive,client:async()=>{throw Error("provider called");},seasons:[2026],delayMs:0,maxGames:1,maxRequests:0,now:()=>heldAt});
+ assert.deepEqual(diagnosticReplay.heldGoalieReplay,{probes:1,missing:0,verifiedCandidate:0,verifiedDiagnostic:1,invalid:0,capSkipped:0});
+ assert.equal(diagnosticReplay.stored,0);assert.equal(diagnosticReplay.requests,0);
  const hd=await readGoalieStrengthDiagnostic(heldArchive,f.game.id,"2026-12-22T12:01:00Z");
  assert.deepEqual(hd.counts,{goal_strength_unverified:1});assert.equal(hd.diagnosticOnly,true);assert.equal(hd.qualified,false);
  const hkey=[...heldArchive.m.keys()].find(k=>k.includes("/goalie-strength-diagnostics/")&&k.endsWith("/receipt.json"));
@@ -383,4 +397,16 @@ test("strength magnitude is directional and preserves the one-second acceptance 
   assert.equal(r.stored,stored);assert.equal(r.requests,6);
   assert.deepEqual(r.officialToiFallback.strengthMismatchMagnitude,stored?{}:{total_reconstructed_long_two:1});
  }
+});
+
+test("held goalie replay probes only valid official TOI markers and stops at its per-season header cap",async()=>{
+ const archive=fakeArchive(),at="2026-12-22T12:00:00Z",checkedAt="2026-12-22T11:00:00Z",retryAfter="2026-12-25T11:00:00Z";
+ for(let i=1;i<=15;i++){
+  const id=String(2026020000+i),stage=i===1?"pbp":"official_toi";
+  archive.m.set("morning/nhl-special-teams/v1/http400/"+id+"-2026-12-22.json",Buffer.from(JSON.stringify({kind:"nhl_special_teams_http400_hold_v1",gameId:id,stage,status:400,checkedAt,retryAfter})));
+ }
+ const r=await runArchive({archive,client:async()=>{throw Error("provider called");},seasons:[2026],delayMs:0,maxGames:1,maxRequests:0,now:()=>at});
+ assert.equal(r.recentBadRequestSkipped,15);assert.equal(r.stored,0);assert.equal(r.requests,0);
+ assert.deepEqual(r.heldGoalieReplay,{probes:12,missing:12,verifiedCandidate:0,verifiedDiagnostic:0,invalid:0,capSkipped:2});
+ assert.equal(archive.m.size,15);
 });

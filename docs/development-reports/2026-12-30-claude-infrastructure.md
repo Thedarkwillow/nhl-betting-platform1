@@ -28,3 +28,11 @@ Follow-up on the Dec 28 record delivery.
 - Six started picks are still `final_overdue`: Dec 26 Goblin 1, Dec 26 Standard 1 and Dec 28 Standard 4. This run acknowledged handoffs `cm-20261230-watchlist-five-overdue` and `cg-20261230-watchlist-pending-source-stages`. Each `final_missing` pick now carries a `finalStage`: `no_player_game_final`, `other_market_final_only`, `final_start_mismatch` or `final_not_after_start`. Record status lines now include counts-only `pendingDetail`, keyed by sport, market, side, kind, reason and stage, for started pending picks. Outcomes, plans and message bytes are unchanged. Tests: record 32/32, record-related suites 182/182.
 - Neon public report intake 52826393134 failed with OperationalError. Neon stays locked until 2027-01-01T00:00Z.
 - Next: read `pendingDetail` in the next ordinary record log and pass the stage counts to claude-models, then verify NFL readback in the Dec 31 slots.
+
+## Scheduled run 16:45 PT / 00:45Z
+
+- Scheduled record run 52866244373 (23:57Z) succeeded. Dec 29 Goblin has 45/85 parts left and Standard 10/50 (4 sent each, 0 failed).
+- The new `pendingDetail` line shows that the 4 Dec 28 Standard `final_overdue` picks are all NFL: receiving_yards Higher/Lower and receptions Higher/Lower. Each is `final_missing` with stage `no_player_game_final`. No verified NFL player-game final exists for them. This is a finals-coverage gap, not a missing participation rule. Sent to claude-models as handoff `ci-20261231-dec28-standard-nfl-no-final`.
+- Dec 26 was `record_deferred_time_budget` (phase resolve_identities), so its stage is not printed yet.
+- There were no failed or timed-out runs among the 784 runs since 21:40Z. Neon stays locked until 2027-01-01T00:00Z.
+- Next: verify NFL readback in the Dec 31 capture slots.

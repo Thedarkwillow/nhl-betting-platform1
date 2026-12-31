@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-31T05:50:00Z",
+  "updatedAt": "2026-12-31T06:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -691,14 +691,14 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "at": "2026-12-31T02:55:00Z",
+    "at": "2026-12-31T06:55:00Z",
     "task": "TEMP-WATCHLIST-RECORDS follow-up",
-    "branch": "claude-infra/2026-12-30-1845-record-dispatch",
-    "lastVerified": "No Goblin watchlist daily record run since 52875491157 (01:03Z); the :33 hourly cron was skipped twice and no delivering workflow_run fired. Dispatched one ordinary live run 52888805814 (workflow_dispatch, preview=false) at 18:46 PT. Other non-success runs since 01:40Z are superseded cancellations; finals watchdog and Elite Strikers alert runs succeeded.",
+    "branch": "claude-infra/run-20261231-0645z",
+    "lastVerified": "Record run 52910876863 (dispatched 21:46 PT) succeeded: Dec 29 Goblin 17/85 parts left (4 sent, 64 already claimed, 0 failed). Six NFL final_overdue picks (Dec 26 x2, Dec 28 Standard x4) still no_player_game_final. :33 cron skipped again at 06:33Z; dispatched one ordinary live run 52918267994 (workflow_dispatch, preview=false) at 22:46 PT.",
     "running": [
-      "52888805814 (workflow_dispatch, preview=false)"
+      "52918267994 (workflow_dispatch, preview=false)"
     ],
-    "next": "Read 52888805814's result (Dec 29 Goblin 37/85 and Standard 2/50 left before it). Verify NFL readback in the Dec 31 Odds API slots after the 6 AM and 9 AM captures (read-only during windows). Neon locked until 2027-01-01T00:00Z."
+    "next": "Read 52918267994's result; verify NFL readback in the Dec 31 capture slots; Neon stays locked until 2027-01-01T00:00Z."
   },
   "scheduledCheckpoint": {
     "at": "2026-12-30T08:48:00Z",

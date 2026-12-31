@@ -32,3 +32,15 @@ test("official-grader readiness separates usable finals from conflicts, clocks, 
  a.equal(out.byStartDate["NFL|2026-12-20"].ready_decided,2);a.equal(JSON.stringify({rows,fs}),before);
  a.equal(/"(playerId|eventId|offerId|player|team)"/.test(JSON.stringify(out)),false);
 });
+test("future_event rows are split by start clock without changing the bucket",()=>{
+ const now="2026-12-31T08:00:00.000Z",at=ms=>new Date(Date.parse(now)+ms).toISOString(),h=3600000;
+ const p=(startAt,o={})=>({sport:"NBA",market:"points",eventId:"0022600001",playerId:"p1",platform:"PrizePicks",tier:"goblin",startAt,...o});
+ const rows=[p(at(1)),p(at(0)),p(at(-6*h)),p("not a time"),p(null,{sport:"NHL",tier:undefined}),p(at(-6*h-1))];
+ const out=classify(rows,[],now),d=out.notOverdueClockDetail;
+ a.equal(out.total,6);a.deepEqual(out.byReason,{future_event:5,missing_final:1});
+ a.deepEqual(d.totals,{future_scheduled_start:1,recent_scheduled_start:2,unverified_start_clock:2});
+ for(const g of [d.bySport,d.byPlatformTier])a.equal(Object.values(g).flatMap(x=>Object.values(x)).reduce((x,y)=>x+y,0),5);
+ a.deepEqual(d.byPlatformTier["PrizePicks|goblin"],{future_scheduled_start:1,recent_scheduled_start:2,unverified_start_clock:1});
+ a.doesNotMatch(JSON.stringify(d),/p1|0022600001/);
+ const bad=classify([p(at(1))],[],"invalid");a.deepEqual(bad.byReason,{future_event:1});a.deepEqual(bad.notOverdueClockDetail.totals,{unverified_start_clock:1});
+});

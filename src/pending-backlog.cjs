@@ -1,6 +1,9 @@
 "use strict";
 // Classify every pending (unresolved) graded forecast. Counts only; never resolves or edits anything.
 //  future_event        - game has not started, or started less than 6 hours ago (not yet expected final)
+//                        notOverdueClockDetail splits these rows by their start clock alone: future_scheduled_start (start
+//                        after now), recent_scheduled_start (start reached, within 6 hours; not proof of play) and
+//                        unverified_start_clock (start or audit clock is not a readable time)
 //  missing_final       - game should be final but no official final for the event is archived
 //  identity_failure    - event final exists but the player ID is never seen in official finals, or the event ID is
 //                        outside the official finals namespace
@@ -16,7 +19,11 @@ function classify(pending,finals,now){
  for(const v of finals){if(v.officialFinal!==true||!(dt(v.availableAt)<=t))continue;
   byKey.add(JSON.stringify([v.sport,v.market,v.eventId,v.playerId]));events.set(v.sport+"|"+v.eventId,v.startAt);
   seen.add(v.sport+"|"+v.playerId);inEvent.add(v.sport+"|"+v.eventId+"|"+v.playerId);}
- const out={total:0,byReason:{},bySport:{},byPlatformTier:{},missingFinalEvents:{},settlementDetail:{},settlementMarkets:{},settlementStartDates:{}};
+ const out={total:0,byReason:{},bySport:{},byPlatformTier:{},missingFinalEvents:{},settlementDetail:{},settlementMarkets:{},settlementStartDates:{},
+  notOverdueClockDetail:{totals:{},bySport:{},byPlatformTier:{}}};
+ const notOverdue=r=>{const s=typeof r.startAt==="string"?dt(r.startAt):NaN,d=out.notOverdueClockDetail;
+  const k=!Number.isFinite(s)||!Number.isFinite(t)?"unverified_start_clock":s>t?"future_scheduled_start":"recent_scheduled_start";
+  for(const g of [d.totals,d.bySport[r.sport]??={},d.byPlatformTier[r.platform+"|"+(r.tier??"standard")]??={}])g[k]=(g[k]??0)+1;};
  const add=(r,reason,detail)=>{out.total++;out.byReason[reason]=(out.byReason[reason]??0)+1;
   const s=out.bySport[r.sport]??={};s[reason]=(s[reason]??0)+1;
   const pt=out.byPlatformTier[r.platform+"|"+(r.tier??"standard")]??={};pt[reason]=(pt[reason]??0)+1;
@@ -24,7 +31,7 @@ function classify(pending,finals,now){
   if(reason==="unresolved_settlement"){const m=out.settlementMarkets[r.sport]??={},k=String(r.market)+"|"+detail;m[k]=(m[k]??0)+1;
    const sd=out.settlementStartDates[r.sport]??={},day=String(r.startAt).slice(0,10);sd[day]=(sd[day]??0)+1;}};
  for(const r of pending){
-  if(!(dt(r.startAt)<t-6*3600000)){add(r,"future_event");continue;}
+  if(!(dt(r.startAt)<t-6*3600000)){add(r,"future_event");notOverdue(r);continue;}
   const ns=NS[r.sport];
   if(ns&&!ns.test(String(r.eventId))){add(r,"identity_failure","event_id_outside_official_namespace");continue;}
   if(!events.has(r.sport+"|"+r.eventId)){add(r,"missing_final");const k=r.sport+"|"+String(r.startAt).slice(0,10);out.missingFinalEvents[k]=(out.missingFinalEvents[k]??0)+1;continue;}

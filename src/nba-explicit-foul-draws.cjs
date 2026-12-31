@@ -19,22 +19,31 @@ function roster(players,names){
  }
  return {byId,byName};
 }
-function parseEvent(p,ix,teamCodes=null){
+const heldReasons=new Set(["duplicate_or_invalid_play_id","unverified_explicit_attribution","roster_unverified","plays_unavailable","structured_type_unverified","foul_text_unavailable","explicit_sentence_unverified","committer_name_unmatched","committer_name_ambiguous","drawer_name_unmatched","drawer_name_ambiguous","same_team_attribution","participants_unverified","source_team_unmatched","source_team_conflict"]);
+function parseEvent(p,ix,teamCodes=null,diagnose=()=>{}){
+ const hold=k=>{diagnose(k);return null;};
  const playId=id(p.id),t=typeOf(p.type?.text),text=p.text;
- if(!playId||!candidate(t)||typeof text!=="string"||text.length>240)return null;
- const m=explicit.exec(text.trim());if(!m)return null;
+ if(!playId)return hold("duplicate_or_invalid_play_id");
+ if(!candidate(t))return hold("structured_type_unverified");
+ if(typeof text!=="string"||text.length>240)return hold("foul_text_unavailable");
+ const m=explicit.exec(text.trim());if(!m)return hold("explicit_sentence_unverified");
  const fouler=ix.byName.get(norm(m[1])),drawer=ix.byName.get(norm(m[2]));
- if(fouler?.length!==1||drawer?.length!==1||fouler[0].team===drawer[0].team)return null;
+ if(!fouler?.length)return hold("committer_name_unmatched");
+ if(fouler.length!==1)return hold("committer_name_ambiguous");
+ if(!drawer?.length)return hold("drawer_name_unmatched");
+ if(drawer.length!==1)return hold("drawer_name_ambiguous");
+ if(fouler[0].team===drawer[0].team)return hold("same_team_attribution");
  const a=fouler[0],b=drawer[0],parts=Array.isArray(p.participants)?p.participants.map(q=>id(q?.athlete?.id)):[];
- if(parts.length!==2||new Set(parts).size!==2||!parts.includes(a.eid)||!parts.includes(b.eid))return null;
+ if(parts.length!==2||new Set(parts).size!==2||!parts.includes(a.eid)||!parts.includes(b.eid))return hold("participants_unverified");
  const teamId=p.team?.id,sourceTeam=teamId!==undefined&&teamId!==null?teamCodes?.[id(teamId)]:p.sourceTeam??null;
- if((p.team!=null&&!sourceTeam)||(sourceTeam!==null&&sourceTeam!==a.team))return null;
+ if(p.team!=null&&!sourceTeam)return hold("source_team_unmatched");
+ if(sourceTeam!==null&&sourceTeam!==a.team)return hold("source_team_conflict");
  return {playId,type:p.type.text,text,participants:parts,committerId:a.pid,drawerId:b.pid,sourceTeam};
 }
 function inspect(plays,players,names,teamCodes=null){
  const ix=roster(players,names),events=[],observedNames={},held={};let candidatePlays=0;
  const hold=k=>{held[k]=(held[k]??0)+1;};
- if(!ix||!Array.isArray(plays)||!plays.length)return {kind:KIND,status:"unavailable",candidatePlays:0,events,observedNames,held};
+ if(!ix||!Array.isArray(plays)||!plays.length){hold(!ix?"roster_unverified":"plays_unavailable");return {kind:KIND,status:"unavailable",candidatePlays:0,events,observedNames,held};}
  const ids=new Map();for(const p of plays){const k=id(p?.id);if(k)ids.set(k,(ids.get(k)??0)+1);}
  for(const p of plays){
   const t=typeOf(p?.type?.text);
@@ -42,7 +51,7 @@ function inspect(plays,players,names,teamCodes=null){
   if(!candidate(t)&&!(t===""&&/\bfoul\b/i.test(p?.text??"")))continue;
   candidatePlays++;
   if(!id(p.id)||ids.get(id(p.id))!==1){hold("duplicate_or_invalid_play_id");continue;}
-  const e=parseEvent(p,ix,teamCodes);if(!e){hold("unverified_explicit_attribution");continue;}
+  const e=parseEvent(p,ix,teamCodes,hold);if(!e)continue;
   events.push(e);for(const k of e.participants)observedNames[k]=names[k];
  }
  const committed=new Map(),expected=[...ix.byId.values()].reduce((n,p)=>n+p.pf,0);
@@ -66,4 +75,24 @@ function completeDraws(e,players){
  }
  return [...ix.byId.values()].every(p=>(committed.get(p.pid)??0)===p.pf)?drawn:null;
 }
-module.exports={KIND,inspect,completeDraws};
+// Counts-only disposition of existing immutable normalized evidence. A stored
+// claim or partial observation is not proof of a complete player rate.
+function auditEvidence(e,verified,report){
+ const count=k=>{report.byStatus[k]=(report.byStatus[k]??0)+1;};
+ if(e===undefined){count("legacy_no_evidence");return;}
+ if(!e||e.kind!==KIND||!["unavailable","explicit_observations_only","complete_box_reconciled"].includes(e.status)||
+    !Array.isArray(e.events)||!integer(e.candidatePlays)||e.events.length>e.candidatePlays||!e.held||typeof e.held!=="object"||Array.isArray(e.held)||
+    !Object.values(e.held).every(integer)||e.status!=="unavailable"&&!integer(e.expectedPersonalFouls)){
+  count("invalid_evidence_contract");return;
+ }
+ report.candidatePlays+=e.candidatePlays;report.observedAttributedEvents+=e.events.length;
+ if(integer(e.expectedPersonalFouls))report.expectedPersonalFouls+=e.expectedPersonalFouls;
+ for(const [k,n] of Object.entries(e.held)){
+  const key=heldReasons.has(k)?k:"legacy_or_unverified_reason";
+  report.held[key]=(report.held[key]??0)+n;
+ }
+ if(e.status==="complete_box_reconciled")count(verified?"complete_replay_verified":"complete_replay_rejected");
+ else if(e.status==="unavailable")count("source_unavailable");
+ else count(e.events.length?"partial_attribution":"no_explicit_attribution");
+}
+module.exports={KIND,inspect,completeDraws,auditEvidence};

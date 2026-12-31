@@ -27,3 +27,10 @@
 - The :33 hourly cron skipped again at 11:33Z. Repair: at 03:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52958842861 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Non-success runs since 10:45Z: superseded Early-line forecast cancellations and one superseded Full regression suite run (52950893575). No new handoffs to this lane; open PR #1809 is ChatGPT's coordination checkpoint. Neon stays locked until 2027-01-01T00:00Z.
 - Next: read 52958842861's result; confirm Dec 28 Standard and Dec 30 keep delivering with 0 failed; verify NFL readback in the Dec 31 capture slots.
+
+## Scheduled run 04:45 PT / 12:45Z
+
+- Record run 52958842861 succeeded with 0 failed. Dec 28 Goblin stays `record_final_confirmed` (2,388 picks). Final updates still delivering: Dec 30 Goblin 43/55 left, Dec 30 Standard 28/40 left, Dec 28 Standard 34/50 left, Dec 26 Goblin 87/95 left, Dec 26 Standard 47/55 left.
+- A `workflow_run` record run, 52964853266 (12:29Z), is already in progress, so I dispatched nothing this hour to avoid overlapping runs.
+- Non-success runs since 11:45Z are superseded Early-line forecast cancellations only. No new handoffs to this lane; open PR #1811 is ChatGPT's NBA minutes source proof. Neon stays locked until 2027-01-01T00:00Z.
+- Next: read 52964853266's result; confirm deliveries keep progressing with 0 failed; verify NFL readback in the Dec 31 capture slots after 07:40 PT.

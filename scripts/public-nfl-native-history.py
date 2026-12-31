@@ -15,6 +15,9 @@ METRICS=("completions","attempts","passing_yards","passing_tds","passing_interce
 ATTRIBUTION={"source":"nflverse contributors, nflverse-data via nflreadpy","url":"https://github.com/nflverse/nflverse-data","license":"CC BY 4.0 (nflverse general license; excludes separately licensed datasets)","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","changes":"Selected regular-season schedule, weekly GSIS/ESPN roster IDs, and player-game statistics; validated and normalized."}
 def now():return datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
 def iso(s):return datetime.fromisoformat(s.replace("Z","+00:00"))
+def nfl_season(at):
+    local=iso(at).astimezone(ZoneInfo("America/Los_Angeles"))
+    return local.year-(local.month<8)
 def team(x):return {"JAC":"JAX","WSH":"WAS","LA":"LAR","STL":"LAR","SD":"LAC","OAK":"LV","AZ":"ARI"}.get(str(x or "").upper(),str(x or "").upper())
 def gsis(x):return isinstance(x,str) and re.fullmatch(r"\d{2}-\d{7}",x) is not None
 def espn(x):return str(x) if re.fullmatch(r"\d+",str(x or "")) else None
@@ -96,13 +99,39 @@ def active_readiness(games,weekly,accepted,season,at):
         else:keys.append('scoreObservedWithAcceptedPlayerRows')
         counts.update(keys);c.update(keys)
     return {**counts,'asOf':at,'byUtcStartDate':{k:dict(v) for k,v in sorted(by_date.items())},'rule':'Kickoff at least six hours earlier; schedule score and source-native player rows, not independent final or settlement proof.'}
-def prior_regression(old,games,rows):
+def prior_regression(old,games,rows,*,weekly=None,removals=None):
     """An active refresh may add facts or corrected values, but must not hide
     earlier accepted final identities, player-game rows or observed markets.
     Preserve the earlier immutable archive on a partial/conflicting response.
     """
     if not old:return {}
     counts=Counter();by={(r['gameId'],r['playerId']):r for r in rows}
+    teams_by_game=defaultdict(set)
+    for r in rows:teams_by_game[r['gameId']].add(r['team'])
+    prior_games={g['gameId']:g for g in old['games']}
+    # A source row still present but rejected by history (duplicate, identity,
+    # clock or schema) is NOT a confirmed removal. Index original weekly
+    # source observations, not just accepted rows.
+    weekly_by_player=defaultdict(list)
+    if weekly is not None:
+        for r in weekly:
+            if r.get('player_id'):
+                weekly_by_player[r['player_id']].append(r)
+    def removed_zero_only(r):
+        if weekly is None or removals is None:return False
+        stats=r.get('stats')
+        if not isinstance(stats,dict) or not stats or not all(num(v) and v==0 for v in stats.values()):return False
+        g=prior_games.get(r['gameId']);found=games.get(r['gameId'])
+        if not g or not found or g.get('completedScoreObserved') is not True or found.get('completedScoreObserved') is not True:return False
+        if (found['home'],found['away'],iso(found['startAt']),found['week'])!=(g['home'],g['away'],iso(g['startAt']),g['week']):return False
+        if {r['team'],r['opponent']}!={g['home'],g['away']} or iso(r['gameStartAt'])!=iso(g['startAt']):return False
+        if teams_by_game[r['gameId']]!={g['home'],g['away']}:return False
+        # Same player/week or game even if some other fields are wrong;
+        # unscoped records also prevent treating the row as absent.
+        for w in weekly_by_player.get(r['playerId'],[]):
+            if w.get('season') not in (None,old.get('season')):continue
+            if w.get('game_id')==r['gameId'] or w.get('week')==g['week'] or type(w.get('week')) is not int:return False
+        return True
     for g in old['games']:
         if g.get('completedScoreObserved') is not True:continue
         found=games.get(g['gameId'])
@@ -110,7 +139,12 @@ def prior_regression(old,games,rows):
         elif (found['home'],found['away'],iso(found['startAt']),found['week'])!=(g['home'],g['away'],iso(g['startAt']),g['week']):counts['priorFinalIdentityConflict']+=1
     for r in old['playerRows']:
         found=by.get((r['gameId'],r['playerId']))
-        if found is None:counts['priorPlayerGameMissing']+=1
+        if found is None:
+            if removed_zero_only(r):
+                # The old immutable document stays intact; a missing player
+                # is not translated into zeros, participation or a void.
+                removals['priorZeroOnlyPlayerGameAbsent']=removals.get('priorZeroOnlyPlayerGameAbsent',0)+1
+            else:counts['priorPlayerGameMissing']+=1
         elif (found['team'],found['opponent'],iso(found['gameStartAt']))!=(r['team'],r['opponent'],iso(r['gameStartAt'])):counts['priorPlayerIdentityConflict']+=1
         else:counts['priorPlayerMarketMissing']+=len(set(r['stats'])-set(found['stats']))
     return {k:v for k,v in counts.items() if v}
@@ -154,7 +188,7 @@ def main():
     quote_counts={}
     # One schedule load serves the four completed years and the separate active year.
     all_schedule=nfl.load_schedules(seasons=list(SEASONS)).to_dicts()
-    as_of_year=datetime.now(timezone.utc).year
+    as_of_year=nfl_season(now())
     for season in SEASONS:
         old,old_digest=prior(season,with_digest=True)
         if old and season<as_of_year and old.get("completeHistoricalSeason") is True:
@@ -171,15 +205,17 @@ def main():
             readiness=active_readiness(g,weekly,s,season,at) if season>=as_of_year else None
             # A newer partial feed must not become the latest accepted native
             # archive. Report the actual attempt; keep the prior digest intact.
-            regression=prior_regression(old,g,s) if season>=as_of_year else {}
+            removals={}
+            regression=prior_regression(old,g,s,weekly=weekly,removals=removals) if season>=as_of_year else {}
             if regression:
-                report[str(season)]={"status":"retained_prior_source_regression","games":len(old['games']),"finalGames":sum(x['completedScoreObserved'] for x in old['games']),"playerRows":len(old['playerRows']),"rosterIds":len(old['rosters']),"completeHistoricalSeason":old.get('completeHistoricalSeason',False),"archiveDigest":old_digest,"attemptedReadiness":readiness,"regression":regression}
+                report[str(season)]={"status":"retained_prior_source_regression","games":len(old['games']),"finalGames":sum(x['completedScoreObserved'] for x in old['games']),"playerRows":len(old['playerRows']),"rosterIds":len(old['rosters']),"completeHistoricalSeason":old.get('completeHistoricalSeason',False),"archiveDigest":old_digest,"attemptedReadiness":readiness,"regression":regression,"sourceRemovals":removals}
                 continue
             if not s or not r:raise ValueError("missing native evidence")
             complete=complete_regular_history(g,s,season,as_of_year)
             doc={"kind":"nflverse_public_native_history_v1","season":season,"observedAt":now(),"attribution":ATTRIBUTION,"loaderVersion":importlib.metadata.version("nflreadpy"),"games":list(g.values()),"rosters":r,"playerRows":s,"completeHistoricalSeason":complete,"pregameRosterStatusVerified":False,"originalPlatformSettlementVerified":False}
             digest=save("season",doc);report[str(season)]={"status":"observed","games":len(g),"finalGames":sum(v["completedScoreObserved"] for v in g.values()),"playerRows":len(s),"rosterIds":len(r),"completeHistoricalSeason":complete,"archiveDigest":digest}
             if readiness is not None:report[str(season)]['attemptedReadiness']=readiness
+            if removals:report[str(season)]['sourceRemovals']=removals
         except Exception as e:report[str(season)]={"status":"pending","reason":type(e).__name__}
     # Same explicit provider ESPN ID from two sources, same team, same upcoming kickoff; never use names as IDs.
     matches=[]
@@ -207,3 +243,4 @@ def main():
     out={"kind":"public_nfl_native_history_health_v1","generatedAt":now(),"seasons":report,"gameOddsFieldCoverage":quote_counts,"espnGsisCandidateRows":len(matches),"paidRequests":0,"privateRepoUsed":False,"modelApproved":False}
     p=ROOT/"data/pickfinder-public-nfl-history-health.json";p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(out,indent=2)+"\n");print(json.dumps(out))
 if __name__=="__main__":main()
+

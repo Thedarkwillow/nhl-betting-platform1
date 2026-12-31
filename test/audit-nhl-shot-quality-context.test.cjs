@@ -134,3 +134,16 @@ test("mixed non-string event identities never enter the exact shot audit scope",
  const x=A.scope([g,{...g,eventId:Number(g.eventId)},h,{...h,eventId:[h.eventId]}],t);
  a.equal(x.conflicts,0);a.deepEqual(x.games,[h,g]);
 });
+
+test("missing shots get a bounded candidate-only diagnostic, never a successful profile",async()=>{
+ const f=fixture(5),scope=Array.from({length:24},(_,i)=>game(i));
+ let calls=0;
+ const inspectCandidate=async(a,g,day,at)=>{calls++;return calls===1?{status:"parser_rejected",reason:"shot_player_totals_sog_below_box"}:calls===2?{status:"parser_passed_no_receipt"}:{status:"candidate_missing"};};
+ const r=await A.run(f.arc,scope,{clock,store:f.store,read:f.read,inspectCandidate});
+ a.equal(r.readbackGames,5);a.equal(r.unavailableGames,19);a.equal(r.candidateAudit.inspectedGames,8);a.equal(calls,16);
+ a.deepEqual(r.candidateAudit.statusCounts,{parser_rejected:1,parser_passed_no_receipt:1,candidate_missing:14});
+ a.deepEqual(r.candidateAudit.rejectionReasons,{shot_player_totals_sog_below_box:1});a.equal(r.candidateAudit.unscannedMissingGames,11);
+ a.equal(r.requests,0);a.equal(r.modelApproved,false);
+ const payload=JSON.parse([...f.m.values()].find(x=>JSON.parse(x).kind==="restricted_nhl_shot_quality_prior_profiles_v1"));
+ a.equal(payload.sources.length,5);
+});

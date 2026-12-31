@@ -21,6 +21,10 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  await a.rejects(C.read(arc,[{...games[0],startAt:"2026-12-19T00:00:01Z"}],clock()),/shot_packet_start_instant/);
  await a.rejects(C.read(arc,[{...games[0],teams:["BOS","TOR"]}],clock()),/shot_scope_teams/);
  const prefix="morning/nhl-official-shot-quality-v1/games/"+id;
+ const successKey=prefix+"/receipt.json",success=s.get(successKey);s.delete(successKey);
+ a.deepEqual(await C.inspectCandidate(arc,games[0],"2026-12-19",clock()),{status:"parser_passed_no_receipt"});
+ a.deepEqual(await C.read(arc,games,clock()),[]);
+ s.set(successKey,success);
  const receipt=JSON.parse(s.get(prefix+"/receipt.json"));const k=prefix+"/"+receipt.digest+".json",raw=s.get(k);
  s.set(k,b({...JSON.parse(raw),startAt:"2026-12-19T00:00:01Z"}));
  await a.rejects(C.read(arc,games,clock()),/shot_packet_digest/);
@@ -45,6 +49,16 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  const candidate=JSON.parse(s.get(prefix+"/attempts/2026-12-19-source.json"));
  a.deepEqual(candidate,{kind:"restricted_nhl_shot_source_candidate_v1",eventId:id,startAt:t,claimDay:"2026-12-19",ppDigest:digest,boxDigest,pbpDigest:badDigest,observedAt:clock(),readbackAt:clock(),verifiedShotPacket:false});
  a.deepEqual(await C.read(arc,games,clock()),[]);
+ const day="2026-12-19",candidateKey=prefix+"/attempts/"+day+"-source.json",before=new Map(s);
+ a.deepEqual(await C.inspectCandidate(arc,games[0],day,clock()),{status:"parser_rejected",reason:"shot_player_totals_sog_below_box"});
+ a.deepEqual(s,before);
+ a.deepEqual(await C.inspectCandidate(arc,games[0],day,"2026-12-19T08:29:59Z"),{status:"not_yet_available"});
+ s.set(candidateKey,b({...candidate,verifiedShotPacket:true}));
+ await a.rejects(C.inspectCandidate(arc,games[0],day,clock()),/shot_candidate_contract/);
+ s.set(candidateKey,b(candidate));s.set(prefix+"/pbp-"+badDigest,Buffer.from("tampered"));
+ await a.rejects(C.inspectCandidate(arc,games[0],day,clock()),/shot_candidate_source_digest/);
+ s.set(prefix+"/pbp-"+badDigest,badRaw);
+ a.deepEqual(await C.inspectCandidate(arc,games[0],"2026-12-18",clock()),{status:"candidate_missing"});
  a.equal((await C.collect(arc,games,opts)).requests,0);
  pbp.plays[1].typeDescKey="shot-on-goal";
  // Same original invalid player gate; its event-specific reason is passed

@@ -78,24 +78,41 @@ function summarize(games,asOf){
  const nextFit=S.fit(complete,asOf),teamMatchupGames=teamPairs.map(x=>x.total);
  return {source,profiles,defense,teamMatchupGames,summary:{teamMatchupGames:teamMatchupGames.length,teamMatchupOnlyGames:teamOnly.length,completeGames:complete.length,coordinateGames:games.filter(g=>g.completeCoordinates).length,attemptGames:games.filter(g=>g.completeAttempts).length,unblockedAttempts:complete.reduce((n,g)=>n+g.shots.length,0),geometricHighDangerAttempts:geometryShots,playerTeamProfiles:profiles.length,teamDefenseProfiles:defense.length,chronologicalXgProfiles:profiles.filter(x=>x.chronologicalXgPerGame!==null).length,chronologicalXgProfilesWith1To4Games:profiles.filter(x=>x.chronologicalXgEventIds.length>0&&x.chronologicalXgEventIds.length<MIN_GAMES).length,chronologicalXgNoPriorFitGames,chronologicalXgNoScorableShotsGames,chronologicalXgPartialGoalieGames,chronologicalXgFullyScoredGames,heldoutGames:testedGames,heldoutShots:testedShots,heldoutExcludedShots:excludedShots,brier:testedShots?brier/testedShots:null,leagueRateBrier:testedShots?baselineBrier/testedShots:null,fitReady:!!nextFit,fitShots:nextFit?.n??0,retrospectiveShotQuality:S.retrospective(complete,asOf)}};
 }
-async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,maxGames=512,maxMs=180000}={}){
+async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=()=>false,store,read=C.read,inspectCandidate=C.inspectCandidate,maxGames=512,maxMs=180000}={}){
  const asOf=clock(),started=dt(asOf),{games:ordered,conflicts}=scope(games,asOf);
  const report={status:'archive_scan_completed',candidateGames:ordered.length,conflictingGameScopes:conflicts,inspectedGames:0,unavailableGames:0,readbackGames:0,invalid:{},requests:0,paidRequests:0,modelApproved:false};
  if(protectedWindow(started))return {...report,status:'protected_window_skip'};
  // Full 45-day team scopes can exceed 160 candidates (278 observed in
  // production). Keep concurrency at eight and fail closed if either cap is hit.
- const retained=[];
+ const retained=[],unavailable=[];
  for(let i=0;i<Math.min(ordered.length,maxGames);i+=8){
   if(protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)break;
   const part=ordered.slice(i,Math.min(i+8,maxGames));
   const outcomes=await Promise.all(part.map(async g=>{try{const values=await read(a,[g],asOf);return {values};}catch(e){return {error:/^[a-z_0-9]+$/.test(e?.message??'')?e.message:'archive_read_failed'};}}));
-  for(const x of outcomes){report.inspectedGames++;if(x.error){report.invalid[x.error]=(report.invalid[x.error]??0)+1;continue;}if(!x.values.length){report.unavailableGames++;continue;}retained.push(...x.values);report.readbackGames+=x.values.length;}
+  for(const [j,x] of outcomes.entries()){report.inspectedGames++;if(x.error){report.invalid[x.error]=(report.invalid[x.error]??0)+1;continue;}if(!x.values.length){report.unavailableGames++;unavailable.push(part[j]);continue;}retained.push(...x.values);report.readbackGames+=x.values.length;}
  }
  report.unscannedGames=ordered.length-report.inspectedGames;
+ const diagnosed=async base=>{
+ // Inspect only missing success receipts, at most 8 games and two UTC
+ // claim days. No source requests, writes, or candidate promotion.
+ const diagnostic={inspectedGames:0,statusCounts:{},rejectionReasons:{},invalid:{},unscannedMissingGames:unavailable.length};
+ const days=[0,86400000].map(offset=>new Date(started-offset).toISOString().slice(0,10));
+ const count=(m,k)=>m[k]=(m[k]??0)+1;
+ for(const g of unavailable.slice(0,8)){
+  if(protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)break;
+  diagnostic.inspectedGames++;
+  for(const day of days){
+   if(protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)break;
+   try{const x=await inspectCandidate(a,g,day,asOf);count(diagnostic.statusCounts,x.status);if(x.reason)count(diagnostic.rejectionReasons,x.reason);}
+   catch(e){count(diagnostic.invalid,/^[a-z_0-9]{1,120}$/.test(e?.message??"")?e.message:"candidate_archive_read_failed");}
+  }
+ }
+ diagnostic.unscannedMissingGames-=diagnostic.inspectedGames;return {...base,candidateAudit:diagnostic};
+ };
  const result=summarize(retained,asOf);Object.assign(report,result.summary);
  // Partial scans may report observed counts, but do not create a reusable packet.
- if(report.unscannedGames||conflicts||Object.keys(report.invalid).length||protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)return {...report,status:'archive_scan_partial'};
- if(!result.profiles.length&&!result.defense.length&&result.teamMatchupGames.length<20)return {...report,status:'insufficient_verified_profile_history'};
+ if(report.unscannedGames||conflicts||Object.keys(report.invalid).length||protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)return diagnosed({...report,status:'archive_scan_partial'});
+ if(!result.profiles.length&&!result.defense.length&&result.teamMatchupGames.length<20)return diagnosed({...report,status:'insufficient_verified_profile_history'});
  const payload={kind:'restricted_nhl_shot_quality_prior_profiles_v1',researchOnly:true,modelApproved:false,asOf,scope:'historical same-team observed skater and opponent allowed counts; no confirmed future lineups, calibrated props or vendor xG',sources:result.source,teams:teamMap(retained.filter(g=>result.source.some(s=>s.eventId===g.eventId))),profiles:result.profiles,defense:result.defense,teamMatchupGames:result.teamMatchupGames,validation:result.summary};
  store??=require('./morning-board-identity-join.cjs').immutable;
  const raw=bytes(payload),digest=sha(raw),key=ROOT+asOf.slice(0,10)+'/'+digest+'.json';
@@ -109,7 +126,7 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  const pointer=bytes({kind:'restricted_nhl_shot_quality_profile_index_v1',asOf,readbackAt,indexAt,digest});
  const ik=indexKey(dt(indexAt)),indexed=await a.putIfAbsent(ik,pointer);
  if(indexed&&!pointer.equals(Buffer.from(await a.read(ik))))throw Error('shot_profile_index_readback');
- return {...report,status:'research_profile_readback_verified',digest,readbackAt,indexAt,indexed};
+ return diagnosed({...report,status:'research_profile_readback_verified',digest,readbackAt,indexAt,indexed});
 }
 // Only discover packets by their actual immutable availability clock, not game date.
 async function readProfiles(a,asOf,{maxPackets=1}={}){

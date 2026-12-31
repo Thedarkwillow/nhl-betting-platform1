@@ -74,4 +74,30 @@ async function read(a,games,asOf){
   if(JSON.stringify({...fresh,ppDigest:r.ppDigest})!==JSON.stringify(n))throw Error("shot_normalized_readback");if(fresh.roster.length!==36||!fresh.roster.every(x=>pd.rows.some(v=>v.playerId===String(x.id)&&fresh.teams.some(t=>t.id===x.team&&t.code===v.team))))throw Error("shot_pp_readback_roster");out.push({...fresh,ppDigest:r.ppDigest,readbackAt:r.readbackAt});
  }return out;
 }
-module.exports={collect,read};
+// Replay a bounded already-captured source for diagnosis only. Even a
+// successful parser replay is NOT a normalized immutable success receipt.
+async function inspectCandidate(a,game,day,asOf){
+ if(typeof game?.eventId!=="string"||!/^\d{4}02\d{4}$/.test(game.eventId)||!Number.isFinite(dt(game.startAt))||typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dt(asOf)))throw Error("shot_candidate_scope");
+ const k=root+game.eventId,p=pp+game.eventId,ck=k+"/attempts/"+day;
+ const rb=await a.read(ck+"-source.json",{missingOk:true});if(!rb)return {status:"candidate_missing"};
+ const r=JSON.parse(rb);
+ if(r.kind!=="restricted_nhl_shot_source_candidate_v1"||r.verifiedShotPacket!==false||r.eventId!==game.eventId||!sameInstant(r.startAt,game.startAt)||r.claimDay!==day||![r.ppDigest,r.boxDigest,r.pbpDigest].every(x=>typeof x==="string"&&hash(x))||!(dt(r.startAt)<dt(r.observedAt)&&dt(r.observedAt)<=dt(r.readbackAt)))throw Error("shot_candidate_contract");
+ if(dt(r.readbackAt)>dt(asOf))return {status:"not_yet_available"};
+ const claim=await a.read(ck+".json",{missingOk:true}),pr=await a.read(p+"/receipt.json",{missingOk:true});
+ if(!claim||!pr)throw Error("shot_candidate_claim_missing");
+ const c=JSON.parse(claim),q=JSON.parse(pr);
+ if(c.ppDigest!==r.ppDigest||!(dt(r.startAt)<dt(c.observedAt)&&dt(c.observedAt)<=dt(r.observedAt))||q.kind!=="restricted_nhl_pp_workload_receipt_v1"||q.digest!==r.ppDigest||!(dt(q.readbackAt)<=dt(c.observedAt)))throw Error("shot_candidate_claim_binding");
+ const pd=await a.read(p+"/"+r.ppDigest+".json",{missingOk:true});
+ if(!pd||sha(pd)!==r.ppDigest)throw Error("shot_candidate_pp_digest");
+ const d=JSON.parse(pd);
+ if(d.kind!=="restricted_nhl_pp_workload_v1"||d.gameId!==game.eventId||!sameInstant(d.startAt,game.startAt)||d.digests?.box!==r.boxDigest||!Array.isArray(d.rows)||d.rows.length!==36||!(dt(d.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(q.readbackAt)))throw Error("shot_candidate_pp_contract");
+ const box=await a.read(p+"/box-"+r.boxDigest,{missingOk:true}),pbp=await a.read(k+"/pbp-"+r.pbpDigest,{missingOk:true});
+ if(!box||!pbp||!pbp.length||pbp.length>2000000||sha(box)!==r.boxDigest||sha(pbp)!==r.pbpDigest)throw Error("shot_candidate_source_digest");
+ try{
+  const n=S.parse(JSON.parse(box),JSON.parse(pbp),{eventId:game.eventId,startAt:game.startAt,boxDigest:r.boxDigest,pbpDigest:r.pbpDigest,readbackAt:r.observedAt});
+  checkTeams(game,n);
+  if(n.roster.length!==36||!n.roster.every(x=>d.rows.some(v=>v.playerId===String(x.id)&&n.teams.some(t=>t.id===x.team&&t.code===v.team))))throw Error("shot_pp_roster_mismatch");
+  return {status:"parser_passed_no_receipt"};
+ }catch(e){return {status:"parser_rejected",reason:/^[a-z_0-9]{1,120}$/.test(e?.message??"")?e.message:"shot_source_failed"};}
+}
+module.exports={collect,read,inspectCandidate};

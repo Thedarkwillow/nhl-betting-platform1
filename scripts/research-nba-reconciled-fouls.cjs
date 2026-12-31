@@ -98,7 +98,7 @@ function balanceTargets(ordered,teams,priority,cap){
 async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,protectedWindow,maxGames=60,priorityTeams=[],archiveOnly=false}={}){
  targets??=()=>require("./collect-nba-espn-history.cjs").targets(require("node:path").join(__dirname,".."));
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,completeFoulDrawGames:0,playersWithFiveExplicitFoulDrawGames:0,missingArchive:0,invalid:{},minuteReplayDetails:{},requests:0,paidRequests:0};
+ const at=clock(),report={status:"source_attempts_completed",candidateGames:0,readbackGames:0,playerGames:0,officialSubMinutePlayerGames:0,playersWithFiveGames:0,completeFoulDrawGames:0,playersWithFiveExplicitFoulDrawGames:0,foulDrawAudit:{byStatus:{},candidatePlays:0,observedAttributedEvents:0,expectedPersonalFouls:0,held:{}},missingArchive:0,invalid:{},minuteReplayDetails:{},requests:0,paidRequests:0};
  if(protectedWindow(dt(at)))return {...report,status:"protected_window_skip"};
  const teams=new Set(events.filter(e=>e.sport==="NBA"&&dt(e.startAt)>dt(at)+900000).flatMap(e=>e.teams.map(t=>t.code)));
  const rows=[],sources=[],starterRoles=[],seen=new Set(),attemptedTeams=new Set(),readbackTeams=new Set();
@@ -128,7 +128,7 @@ async function run(a,events,{clock=()=>new Date().toISOString(),targets,store,pr
    if(String(marker.gameId)!==String(t.gameId)||typeof marker.key!=="string"||!marker.key.startsWith(base+"/games/"+t.startAt.slice(0,7)+"/"+t.gameId+"-"))throw Error("foul_marker");
    const raw=await a.read(marker.key,{missingOk:true});if(!raw||!marker.key.endsWith("-"+sha(raw).slice(0,16)+".json"))throw Error("foul_digest");
    const d=JSON.parse(raw),rr=reconcile(d,t,at);if(marker.players!==rr.length)throw Error("foul_marker_roster");
-   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr,countStarter).filter(x=>teams.has(x.team)));report.readbackGames++;if(rr.every(x=>count(x.explicitFoulDraws)))report.completeFoulDrawGames++;for(const tm of rr.map(x=>x.team))if(teams.has(tm))readbackTeams.add(tm);
+   sources.push({eventId:String(t.gameId),espnDocSha256:sha(raw),officialDocSha256:sha(buf(t.doc))});rows.push(...rr.filter(x=>teams.has(x.team)));starterRoles.push(...starterRolesFromReconciled(d,t,rr,countStarter).filter(x=>teams.has(x.team)));report.readbackGames++;const completeDraw=rr.every(x=>count(x.explicitFoulDraws));if(completeDraw)report.completeFoulDrawGames++;Draws.auditEvidence(d.foulDrawEvidence,completeDraw,report.foulDrawAudit);for(const tm of rr.map(x=>x.team))if(teams.has(tm))readbackTeams.add(tm);
   }catch(e){const k=/^[a-z_]+$/.test(e.message)?e.message:"foul_archive_invalid";report.invalid[k]=(report.invalid[k]??0)+1;
    if(k==="foul_player_identity_minutes_mismatch"&&["exact_source_outside_tolerance","legacy_rounding_boundary_possible","legacy_difference_exceeds_rounding"].includes(e.minuteReplayDetail)){
     const detail=e.minuteReplayDetail;report.minuteReplayDetails[detail]=(report.minuteReplayDetails[detail]??0)+1;

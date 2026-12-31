@@ -55,3 +55,48 @@ test("an explicit contradictory source team is held even when the player names m
  a.equal(D.inspect(xs,ps,names,{"1000":"NYK"}).status,"explicit_observations_only");
  const e=D.inspect(xs,ps,names,{"1000":"BOS"});a.equal(e.status,"complete_box_reconciled");a.equal(D.completeDraws(e,ps).get("2"),2);
 });
+
+test("foul-play rejection reasons distinguish missing explicit text, participants, names and teams without accepting partial evidence",()=>{
+ const cases=[
+  [{...plays[0],text:"Home Alpha personal foul"},"explicit_sentence_unverified",null],
+  [{...plays[0],participants:[{athlete:{id:"11"}}]},"participants_unverified",null],
+  [{...plays[0],text:"Unknown Name personal foul (Away Beta draws the foul)"},"committer_name_unmatched",null],
+  [{...plays[0],text:"Home Alpha personal foul (Away Zero draws the foul)"},"participants_unverified",null],
+  [{...plays[0],team:{id:"999"}},"source_team_unmatched",{}],
+  [{...plays[0],team:{id:"999"}},"source_team_conflict",{"999":"NYK"}],
+  [{...plays[0],type:{text:""}},"structured_type_unverified",null]
+ ];
+ for(const [p,reason,codes] of cases){
+  const e=D.inspect([p,...plays.slice(1)],ps,names,codes);
+  a.equal(e.held[reason],1);a.equal(e.status,"explicit_observations_only");a.equal(D.completeDraws(e,ps),null);
+ }
+ a.equal(D.inspect([],ps,names).held.plays_unavailable,1);
+ const valid=D.inspect(plays,ps,names);a.equal(valid.status,"complete_box_reconciled");a.deepEqual(D.completeDraws(valid,ps),new Map([["1",1],["2",2],["3",0]]));
+});
+test("ordinary foul archive audit distinguishes absent historical evidence, unavailable plays and replay rejection while retaining unchanged PF profiles",async()=>{
+ const entries=Array.from({length:6},(_,i)=>make(i,i!==1)),mem=new Map(),base="morning/nba-espn-history-v1";
+ delete entries[0].d.foulDrawEvidence;
+ entries[2].d.foulDrawEvidence=D.inspect([],ps,names);
+ entries[3].d.foulDrawEvidence.events[0].drawerId="3";
+ entries[4].d.foulDrawEvidence={...entries[4].d.foulDrawEvidence,status:"unknown",held:{"raw private text":1}};
+ for(const {target:t,d} of entries){const raw=Buffer.from(JSON.stringify(d)),h=createHash("sha256").update(raw).digest("hex").slice(0,16),key=base+"/games/2026-12/"+t.gameId+"-"+h+".json";mem.set(key,raw);mem.set(base+"/done/"+t.gameId+".json",Buffer.from(JSON.stringify({gameId:t.gameId,key,players:3})));}
+ const arc={read:async k=>mem.get(k)??null,putIfAbsent:async(k,v)=>{if(mem.has(k))return false;mem.set(k,v);return true;}};
+ const report=await F.run(arc,[{sport:"NBA",startAt:"2026-12-21T00:00:00Z",teams:[{code:"BOS"},{code:"NYK"}]}],{clock:()=>at,targets:()=>entries.map(x=>x.target),store:async(a,k,b)=>mem.set(k,b),protectedWindow:()=>false});
+ a.equal(report.readbackGames,6);a.equal(report.completeFoulDrawGames,1);a.equal(report.playersWithFiveGames,3);a.equal(report.playersWithFiveExplicitFoulDrawGames,0);
+ a.deepEqual(report.foulDrawAudit.byStatus,{legacy_no_evidence:1,partial_attribution:1,source_unavailable:1,complete_replay_rejected:1,invalid_evidence_contract:1,complete_replay_verified:1});
+ a.equal(report.foulDrawAudit.held.plays_unavailable,1);a.equal(report.foulDrawAudit.held["raw private text"],undefined);
+ a.equal(report.foulDrawAudit.candidatePlays,8);a.equal(report.foulDrawAudit.observedAttributedEvents,8);
+ a.equal(report.requests,0);
+ const p=await F.readTeam(arc,"BOS","2026-12-20T22:05:00Z");a.equal(p.rates[0].games,6);a.equal(p.rates[0].foulsDrawnPer36,null);a.equal(p.rates[0].explicitFoulDraws,undefined);
+});
+
+test("nonempty raw foul candidate list with no explicit attribution stays separate from unavailable plays",()=>{
+ const e=D.inspect(plays.map(x=>({...x,text:"Personal foul"})),ps,names);
+ a.equal(e.candidatePlays,3);a.equal(e.events.length,0);a.equal(D.completeDraws(e,ps),null);
+ const report={byStatus:{},candidatePlays:0,observedAttributedEvents:0,expectedPersonalFouls:0,held:{}};
+ D.auditEvidence(e,false,report);
+ D.auditEvidence({...e,held:{"untrusted raw text":3}},false,report);
+ a.deepEqual(report.byStatus,{no_explicit_attribution:2});
+ a.deepEqual(report.held,{explicit_sentence_unverified:3,legacy_or_unverified_reason:3});
+ a.equal(report.observedAttributedEvents,0);a.equal(report.candidatePlays,6);
+});

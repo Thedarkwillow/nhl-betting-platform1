@@ -31,6 +31,34 @@ async function readAvailability(a,board){
  }
 }
 
+// Diagnostic only: inspect existing verified NFL adverse-report rows using
+// the exact event/team/player and time comparisons of statusLookup. This
+// never supplies a status, changes a hold, or treats player silence as active.
+function nflUnmatchedReason(packets,at){
+ const events=new Map();
+ for(const p of packets)for(const r of p.doc.rows){
+  if(!r||typeof r!=="object")continue;
+  const rows=events.get(r.eventId)??[];
+  if(!events.has(r.eventId))events.set(r.eventId,rows);
+  rows.push({row:r,first:p.first});
+ }
+ return o=>{
+  let rows=events.get(o.eventId);
+  if(!rows?.length)return "event_not_in_report";
+  rows=rows.filter(x=>dt(x.row.startAt)===dt(o.startAt));
+  if(!rows.length)return "event_clock_unmatched";
+  rows=rows.filter(x=>x.row.team===o.team);
+  if(!rows.length)return "team_not_in_report";
+  rows=rows.filter(x=>x.row.playerId===o.playerId);
+  if(!rows.length)return "player_not_in_report";
+  rows=rows.filter(x=>["out","doubtful","questionable"].includes(x.row.status));
+  if(!rows.length)return "adverse_status_not_in_report";
+  rows=rows.filter(x=>dt(x.row.reportedAt)<=dt(x.first)&&dt(at)-dt(x.row.reportedAt)<=72*3600000);
+  if(!rows.length)return "report_clock_unverified";
+  return "eligible_status_unresolved";
+ };
+}
+
 // A newer scheduled profile may have a narrower team scope. Try up to three
 // independently verified, intact packets in returned newest-first order. Do
 // not pool different source samples or change the full-season specialist.
@@ -87,6 +115,7 @@ async function prepare(a,board,offers,identities,hist){
  const schedule={games:known.filter(e=>e.sport===s&&e.teams?.length===2&&e.teams.some(t=>t.homeAway==="home")&&e.teams.some(t=>t.homeAway==="away")).map(e=>({eventId:e.eventId,startAt:e.startAt,home:e.teams.find(t=>t.homeAway==="home").code,away:e.teams.find(t=>t.homeAway==="away").code,status:1}))};
  const {packets,diagnostics}=availability;
  const statusFn=await safe(()=>statusLookup(board,s==="NHL"?[]:packets,known,schedule));
+ const nflGap=s==="NFL"&&packets.length?await safe(()=>nflUnmatchedReason(packets,at)):null;
  const disposition=k=>{diagnostics.dispositions[k]=(diagnostics.dispositions[k]??0)+1;};
  return {history:h,positionShadow:o=>s==="NHL"&&o.market==="saves"?gp?.prediction(o):roleFn?.(o),
   nhlTeamFallback:nhlTeam?.diagnostics,teamMatchupShadow:o=>teamFn?.(o)??nhlTeam?.lookup(o),shotZoneShadow:o=>trackingShotFn?.(o)??shotFn?.(o),weatherShadow:weatherFn,rushEfficiencyShadow:rushFn,
@@ -101,6 +130,13 @@ async function prepare(a,board,offers,identities,hist){
     const x=statusFn?.(o);
     if(x){disposition(["out","doubtful","questionable"].includes(x.status)?"exact_adverse_status":"exact_other_status");return {...x,reportedAt:x.reportedAt??x.reportPublishedAt};}
     disposition(q?.projectedRole?"projected_role_only":q?"event_only_no_player_status":statusFn?"no_exact_status":"lookup_preparation_unverified");
+    if(nflGap&&statusFn){
+     // A separate denominator of unsuccessful NFL lookups only; keep the
+     // existing dispositions and exact acceptance path unchanged.
+     let reason;try{reason=nflGap(o);}catch{reason="diagnostic_unverified";}
+     const counts=diagnostics.unmatchedNfl??={};
+     counts[reason]=(counts[reason]??0)+1;
+    }
     return null;
    }catch(e){disposition("lookup_unverified");throw e;}
   }};

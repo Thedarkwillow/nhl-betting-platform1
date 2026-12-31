@@ -34,3 +34,10 @@
 - A `workflow_run` record run, 52964853266 (12:29Z), is already in progress, so I dispatched nothing this hour to avoid overlapping runs.
 - Non-success runs since 11:45Z are superseded Early-line forecast cancellations only. No new handoffs to this lane; open PR #1811 is ChatGPT's NBA minutes source proof. Neon stays locked until 2027-01-01T00:00Z.
 - Next: read 52964853266's result; confirm deliveries keep progressing with 0 failed; verify NFL readback in the Dec 31 capture slots after 07:40 PT.
+
+## Scheduled run 07:45 PT / 15:45Z
+
+- Record runs since 12:45Z (52964853266, 52983002735, 52984935107, 52986226965, 52988956222) all succeeded. The 15:40Z scheduled record run 52992571842 is in progress, so I dispatched nothing.
+- NFL readback in the 06 slot: the free sportsbook backup capture in run 52974175408 priced 1/1 NFL games (422 rows), 8/8 NHL (1,249) and 9/9 NBA (4,279). The Odds API pre-capture 06 slot used 0 credits (`no_spare_credits`: 2,840 remaining is below the 2,000 reserve plus the remaining DFS slot allotments). That is the designed pacing, not a fault. Credits reset 2027-01-01.
+- No failed, timed-out or startup-failure runs since 12:45Z. Cancellations are superseded finals-watchdog, paper-summary and Early-line runs. No new handoffs to this lane. Neon stays locked until 2027-01-01T00:00Z.
+- Next: confirm 52992571842's result and the 09 slot capture readback after 10:40 PT; the daily briefing is due on the first run between 10:40 and 13:40 PT.

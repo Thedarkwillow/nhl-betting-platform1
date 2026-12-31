@@ -206,7 +206,7 @@ const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
  const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
-  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},strengthMismatchMagnitude:{},goalieShiftCandidates:{},goalieProofRetained:0,goalieProofReused:0,goalieProofRetentionFailed:0,goalieStrengthDiagnosticRetained:0,goalieStrengthDiagnosticReused:0,goalieStrengthDiagnosticRetentionFailed:0},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},strengthMismatchMagnitude:{},goalieShiftCandidates:{},goalieProofRetained:0,goalieProofReused:0,goalieProofRetentionFailed:0,goalieStrengthDiagnosticRetained:0,goalieStrengthDiagnosticReused:0,goalieStrengthDiagnosticRetentionFailed:0},heldGoalieReplay:{probes:0,missing:0,verifiedCandidate:0,verifiedDiagnostic:0,invalid:0,capSkipped:0},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
  // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
  const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
  const sourceStages=new Set(["pbp","shifts","official_toi"]);
@@ -222,7 +222,7 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
     const r=JSON.parse(b),checked=Date.parse(r.checkedAt),retry=Date.parse(r.retryAfter);
     if(r.kind!=="nhl_special_teams_http400_hold_v1"||r.gameId!==String(id)||r.status!==400||!sourceStages.has(r.stage)||
      !Number.isFinite(checked)||checked>ts||day(r.checkedAt)!==d||day(new Date(checked).toISOString())!==d||retry!==checked+BAD_REQUEST_MS)throw Error("invalid_marker");
-    if(ts<retry)return "recent";
+    if(ts<retry)return r.stage==="official_toi"?"recent_official_toi":"recent";
    }catch{return "invalid";}
   }
   return null;
@@ -239,14 +239,34 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
   try{return await (raw?getRaw:getJson)(client,url);}catch(e){if(/^http_(401|403|429)$/.test(e.message))out.stoppedBy=e.message;throw e;}};
  const failure=(stage,k)=>{out.failures[k]=(out.failures[k]??0)+1;const s=out.failuresByStage[stage]??={};s[k]=(s[k]??0)+1;};
  for(const season of seasons){
-  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0,unpublished=0,bad=0;
+  const ps=out.perSeason[season]={stored:0,already:0};let nonFinal=0,unpublished=0,bad=0,heldGoalieProbes=0;
   for(let n=1;n<=SEASON_GAMES;n++){
    if(out.stoppedBy||out.stored>=maxGames)return out;
    const id=season*1e6+20000+n;
    if(await archive.read(gameKey(id),{missingOk:true})){out.alreadyArchived++;ps.already++;continue;}
    if(await recentNoShifts(id)){out.recentlyUnpublishedSkipped++;if(++unpublished>=UNPUBLISHED_STREAK){out.seasonsSkippedForUnpublishedShifts.push(season);break;}continue;}
    const hold=await badReceipt(id);
-   if(hold==="recent"){out.recentBadRequestSkipped++;continue;}
+   if(hold==="recent"||hold==="recent_official_toi"){
+    out.recentBadRequestSkipped++;
+    // Use the ordinary hold traversal to rehash/replay already retained
+    // goalie proof. Up to 12 small locator probes per season and one
+    // nonempty bundle (or invalid read) per run; never request a source,
+    // rewrite a hold, or convert a diagnostic into a completed game.
+    if(hold==="recent_official_toi"){
+     const d=out.heldGoalieReplay;
+     if(heldGoalieProbes>=12||d.verifiedCandidate+d.verifiedDiagnostic+d.invalid>0)d.capSkipped++;
+     else{
+      heldGoalieProbes++;d.probes++;
+      try{
+       const candidate=await readGoalieCandidate(archive,id,now());
+       if(candidate)d.verifiedCandidate++;
+       else if(await readGoalieStrengthDiagnostic(archive,id,now()))d.verifiedDiagnostic++;
+       else d.missing++;
+      }catch{d.invalid++;}
+     }
+    }
+    continue;
+   }
    if(hold==="invalid"){out.badRequestMarkerInvalid++;failure("archive","http400_marker_invalid");continue;}
    let stage="pbp";
    try{

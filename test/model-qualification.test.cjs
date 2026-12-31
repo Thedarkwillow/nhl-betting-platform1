@@ -206,3 +206,21 @@ test("shared exact calibration evidence preserves each model probability and off
  }
  a.notDeepEqual(mixed.find(x=>x.model==="v1").independentCalibration,mixed.find(x=>x.model==="v2").independentCalibration);
 });
+test("Underdog slices show the hit rate with its stated payout; Goblin and Demon payouts stay unknown; the gate does not change",()=>{
+ const make=(platform,tier,offer)=>{const snaps=[],grades=[];
+  for(let d=0;d<12;d++)for(let i=0;i<30;i++){const day="2026-12-"+String(10+d).padStart(2,"0"),x={platform,tier,sport:"NHL",market:"assists",line:.5,offerId:"o"+d+"_"+i,asOf:day+"T14:00:00Z",startAt:day+"T23:00:00Z",pHigher:{v4:i<10?.6:.3}};
+   snaps.push({readbackAt:day+"T15:45:00Z",revisions:REV,rows:[x]});grades.push(gradeFor(x,i%5===0?"higher":"lower",offer(i)));}
+  return Q.evaluate(snaps,grades).find(s=>s.model==="v4");};
+ const sel=(higher,lower)=>({nativeOffer:{selections:[{id:"a",side:"higher",payoutMultiplier:higher},{id:"b",side:"lower",payoutMultiplier:lower}]}});
+ // A day: 10 Higher leans at 1.5x (2 win), 20 Lower leans at 0.75x (16 win).
+ const priced=make("Underdog","native_variant",()=>sel(1.5,.75)),p=priced.offeredPayout;
+ a.deepEqual({...p,ci95:undefined},{status:"stated",rows:360,unpriced:0,hitRate:.6,meanMultiplier:1,payoutAdjusted:.5,ci95:undefined});
+ a.deepEqual(p.ci95,[.5,.5]);a.equal(p.hitRate,priced.offeredLean.hitRate);
+ // The price belongs to the leaned side. An offer without a valid price is counted, never assumed to pay 1x.
+ const partial=make("Underdog","native_variant",i=>i<10?{}:i<20?sel(1.5,0):sel(1.5,.75)).offeredPayout;
+ a.deepEqual([partial.rows,partial.unpriced,partial.meanMultiplier,partial.ci95],[120,240,.75,null]);
+ a.deepEqual(make("Underdog","native_variant",()=>({})).offeredPayout,{status:"unavailable",unpriced:360});
+ a.deepEqual(make("PrizePicks","goblin",()=>({})).offeredPayout,{status:"unknown"});
+ a.equal(make("PrizePicks","standard",()=>({})).offeredPayout,null);
+ const {offeredPayout:_,...rest}=priced,{offeredPayout:__,...bare}=make("Underdog","native_variant",()=>({}));a.deepEqual(rest,bare);
+});

@@ -219,3 +219,11 @@ test("qualification-only retained grades preserve actual consumer decisions and 
  await a.rejects(load(f.archive,{...opts,historicalTargets:[],backlogOnly:true,qualificationOnly:true}),/incompatible_grade_projection/);
 });
 }
+test("the qualification projection keeps Underdog's stated payout per side and nothing else of the native offer",async()=>{
+ const {load}=require("../scripts/publish-paper-grade-performance.cjs"),doc=g=>({kind:"restricted_morning_paper_settlement_v1",grades:g});
+ const priced={nativeOffer:{lineType:"secret-type",selections:[{id:"secret-a",side:"higher",payoutMultiplier:1.4},{id:"secret-b",side:"lower",payoutMultiplier:.72}]}};
+ const rows=[row({offerId:"a",...priced}),row({offerId:"b",...priced,outcome:"higher",actual:25}),row({offerId:"c"}),row({offerId:"d",platform:"PrizePicks",...priced})];
+ const got=(await load(store({"morning/paper-cal-v1/assessments/2026-12-07.json":doc(rows)}),{now:()=>new Date("2026-12-07T20:00:00Z"),qualificationOnly:true})).rows;
+ a.deepEqual(got.map(r=>r.pays),[{higher:1.4,lower:.72},{higher:1.4,lower:.72},null,undefined]);a.equal(got[0].pays,got[1].pays);
+ a.equal(got.some(r=>"nativeOffer" in r),false);
+});

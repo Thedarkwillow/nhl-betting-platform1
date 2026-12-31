@@ -42,6 +42,30 @@ async function readParticipation(a,t,lookbackDays){
    if(doc?.kind==="restricted_participation_settlement_v1")out.push(...doc.grades);}}
  return out;
 }
+// Posted watchlist picks without any forecast row (handoff ci-20261231-dec28-standard-nfl-no-final). Receipts used to be
+// written only for frozen forecasts, so a posted player without one, or a posted market without one, stayed overdue for
+// good. Only picks posted with their exact player and game are read, once their final is overdue and no final or
+// receipt covers them, and they pass the same classification below. The slot never equals a forecast slot, so these
+// receipts cannot settle a forecast. Dates whose records are final for both tiers are skipped.
+const WATCHLIST="watchlist";
+async function postedRows(a,t,lookbackDays,history){
+ const W=require("./goblin-watchlist-record.cjs"),out=new Map();let receipts=null;
+ // Today's picks are left for tomorrow: reading a date takes up to 40 seconds and few of them can be overdue yet.
+ for(const date of W.openDates(t).slice(0,-1)){
+  const states=await Promise.all(["goblin","standard"].map(tier=>W.readState(a,date,tier)));
+  if(states.every(s=>s.final&&!s.open))continue;
+  const picks=(await W.readPosts(a,date)).filter(p=>["NBA","NHL","NFL"].includes(p.sport)&&p.candidateId&&p.playerId!=null&&p.eventId!=null&&p.market&&Number.isFinite(p.line)&&Date.parse(p.gameStartAt)<=t);
+  if(!picks.length)continue;
+  receipts??=await readParticipation(a,t,lookbackDays);
+  const finals=[...new Set(picks.map(p=>p.sport))].flatMap(history),ids=new Map(picks.map(p=>[W.pickKey(p),{playerId:p.playerId,eventId:p.eventId,startAt:p.gameStartAt}]));
+  for(const g of W.gradePicks(picks,ids,finals,t,receipts)){
+   if(g.outcome!=="pending"||g.pendingKind!=="final_overdue"||g.finalStage!=="no_player_game_final")continue;
+   const k=JSON.stringify([g.sport,String(g.playerId),String(g.eventId),g.market]);if(out.has(k))continue;
+   out.set(k,{sport:g.sport,slot:WATCHLIST,platform:"PrizePicks",offerId:g.offerId,asOf:g.observedAt,playerId:g.playerId,eventId:g.eventId,startAt:g.gameStartAt,
+    player:g.player??null,team:g.team??null,market:g.market,line:g.line,tier:g.tier??"goblin",period:"full_game",outcome:"pending"});}
+ }
+ return [...out.values()];
+}
 // Pure classification of one pending row given the evidence lookups.
 function classify(r,{nbaGame,nhlGame,nflGame=null,names=new Map(),now=Infinity,nbaOfficial=null,nbaOfficialBox=null}){
  if(!(Date.parse(r.startAt??r.identity?.startAt??"")<=now))return {status:"pending",reason:"event_not_started"};
@@ -167,7 +191,12 @@ async function nflEvidence(rows,client){
 }
 async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname,".."),client=fetch}={}){
  let requests=0;
- const t=Date.parse(now().toISOString()),pending=await pendingRows(a,t,lookbackDays);
+ const t=Date.parse(now().toISOString()),histories=new Map();
+ const history=sport=>{if(!histories.has(sport))histories.set(sport,require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport}));return histories.get(sport);};
+ const forecasts=await pendingRows(a,t,lookbackDays);
+ // Posted picks are an extra source: a failure to read them must not stop the forecasts from being resolved.
+ let posted=[],postedStatus="read";try{posted=await postedRows(a,t,lookbackDays,history);}catch{postedStatus="unavailable";}
+ const pending=[...forecasts,...posted],watchlist={status:postedStatus,examined:posted.length,resolved:0,counts:{}};
  const espn=new Map(),nhl=new Map();
  // NHL: the official gamecenter boxscore lists every dressed forward, defenseman and goalie (zero-stat ones too).
  for(const id of [...new Set(pending.filter(r=>r.sport==="NHL"&&Date.parse(r.startAt??"")<=t).map(r=>String(r.eventId)))]){
@@ -189,11 +218,11 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  // NFL participation: nflverse public release files (GitHub), one roster and one snap-count file per needed season.
  const nflRows=pending.filter(r=>r.sport==="NFL"&&Date.parse(r.startAt??"")<=t),nfl=await nflEvidence(nflRows,client);requests+=nfl.requests;
  // Official NFL finals archived per event and market: a zero settlement needs the market's complete official final.
- const nflFinals=new Map();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"}))
+ const nflFinals=new Map();if(nflRows.length)for(const v of history("NFL"))
   if(v.officialFinal===true)(nflFinals.get(v.eventId)??nflFinals.set(v.eventId,new Set()).get(v.eventId)).add(v.market);
  // Official team totals per event and market; a row's team comes from the row, else from that week's roster. If any
  // row of the event cannot be assigned a team, the event's totals are unusable (marked incomplete).
- const teamTot=new Map(),incomplete=new Set();if(nflRows.length)for(const v of require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport:"NFL"})){
+ const teamTot=new Map(),incomplete=new Set();if(nflRows.length)for(const v of history("NFL")){
   if(v.officialFinal!==true||!Number.isFinite(v.value))continue;const m=/^(\d{4})_(\d{2})_/.exec(String(v.eventId));
   const tm=canonicalTeam("NFL",v.team)??(m?nfl.rosterTeam(m[1],Number(m[2]),String(v.playerId)):null);
   if(!tm){incomplete.add(v.eventId+"|"+v.market);continue;}const k=v.eventId+"|"+v.market+"|"+tm;teamTot.set(k,(teamTot.get(k)??0)+v.value);}
@@ -238,6 +267,7 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
   const hits=o.rows.filter(x=>canon(x.name)===canon(nm)&&(!team||x.team===team));return hits.length===1?{...hits[0],report:o.report,sha256:o.sha256}:null;};
  for(const r of pending){const c=classify(r,{nbaOfficial,nbaOfficialBox:officialBox,nbaGame:id=>espn.get(String(id)),nhlGame:id=>nhl.get(String(id)),nflGame,names,now:t});
   const k=r.sport+":"+(c.status==="pending"?"pending_":c.status+"_")+c.reason;counts[k]=(counts[k]??0)+1;
+  if(r.slot===WATCHLIST){watchlist.counts[k]=(watchlist.counts[k]??0)+1;if(c.status!=="pending")watchlist.resolved++;}
   // Counts-only diagnostics: cohort date, event-id shape, whether the event has started, NBA name/team match shape.
   const day=String(r.asOf??"").slice(0,10)||"unknown",started=Date.parse(r.identity?.startAt??r.startAt??"")<=t;
   const dk=r.sport+":"+day+":"+(c.status==="void"?"void":c.reason)+":"+(started?"started":"not_started_or_unknown");diag.byCohort[dk]=(diag.byCohort[dk]??0)+1;
@@ -253,8 +283,8 @@ async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname
  if(out.length){const d=dayClock(t).date;let n=1;while(await a.read(PART+d+"-"+n+".json",{missingOk:true}))n++;
   const bytes=Buffer.from(JSON.stringify({kind:"restricted_participation_settlement_v1",at:new Date(t).toISOString(),grades:out})+"\n");
   await immutable(a,PART+d+"-"+n+".json",bytes);part={key:d+"-"+n,digest:sha(bytes)};}
- return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.filter(x=>x.outcome==="void").length,settledZero:out.filter(x=>x.outcome!=="void").length,stillPending:pending.length-out.length,counts,diagnostics:diag,part,
+ return {kind:"public_participation_resolution_receipt_v1",at:new Date(t).toISOString(),pendingExamined:pending.length,voided:out.filter(x=>x.outcome==="void").length,settledZero:out.filter(x=>x.outcome!=="void").length,stillPending:pending.length-out.length,watchlist,counts,diagnostics:diag,part,
   officialRequests:requests,nbaOfficialReportRequests:officialRequests,originalForecastsMutated:false,originalAssessmentsMutated:false,paidRequests:0,rawRowsPublished:0};
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"participation_resolution_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={classify,run,nflEvidence,readParticipation,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS,ZERO_VERIFIED};
+module.exports={classify,run,nflEvidence,readParticipation,postedRows,canon,PART,csv,RULES,verifyZero,standing,NFL_ZERO_MARKETS,ZERO_VERIFIED};

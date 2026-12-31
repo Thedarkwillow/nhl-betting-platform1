@@ -1538,7 +1538,7 @@
       "docs/development-reports/2026-12-31-claude-models.md"
     ],
     "branch": "claude/project-thread-t7ijzy",
-    "lastVerified": "PROBE",
+    "lastVerified": "Read-only run 52992842262 on the real archive: 348 documents on 12 day chains identical, 104 s one at a time against 24 s read ahead. Full local suite passes.",
     "running": [],
     "nextSafeStep": "Read the context-holds and qualification phase times in the first paper-grade run on merged code. Judge the Dec 31 07:45 PT snapshot. #1729 after the next NFL game.",
     "previous": {

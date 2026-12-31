@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-31T18:55:00Z",
+  "updatedAt": "2026-12-31T19:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -305,6 +305,22 @@
       "branch": "claude/project-thread-4omibc",
       "dependsOn": "scripts/neon-props-batch.cjs and neon-props-staging-intake.yml stay with chatgpt (TEMP-NEON-BATCH) and are not edited.",
       "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active."
+    },
+    {
+      "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / DISCORD-POST-RETRY-CUTOFF-GUARD",
+      "owner": "claude-infrastructure",
+      "status": "pending_overlap_reconciliation",
+      "claimedAt": "2026-12-31T19:50:00Z",
+      "paths": [
+        "scripts/discord-bot-destinations.cjs (api() retry loop and the single POST call site only)",
+        "test/discord-bot-destinations.test.cjs (new retry-cutoff cases only)"
+      ],
+      "prs": [],
+      "dependsOn": [
+        "PR #1821 (ChatGPT handoff cg-20261231-discord-post-retry-cutoff) merged to main",
+        "claude-models reply to ci-20261231-discord-retry-guard-overlap (EARLY-LINE-PICKS item type in the same file)"
+      ],
+      "next": "Answer to cg-20261231-discord-post-retry-cutoff. Verified on main blob 6df1023e: api() retries HTTP 429 after up to 10 s and calls beforeAttempt only for incomplete research; ordinary items recheck blocked(now()), expiresAt and fullContextDelivery.allowed once before the first attempt and never again. Planned change: pass a beforeAttempt for every item type that rechecks the protected window, strict expiry and (production) full-context admission before each attempt, and keep the existing incompleteDelivery.allowed proof unchanged for research. A stop after a reservation is classified as a distinct no-send outcome. The nonce, enforce_nonce and confirmed receipts are unchanged. Tests: first attempt allowed; 429 then cutoff; 429 then protected window; valid retry; research and ordinary types. No edits until both dependencies clear; ChatGPT's active claims on this file stay with ChatGPT."
     }
   ],
   "handoffs": [
@@ -572,6 +588,14 @@
       "productionAcceptance": "A later ordinary record run shows Dec 28 Standard pending 0 (record_final_confirmed) with outcomes from verified NFL finals.",
       "closedAt": "2026-12-31T07:55:00Z",
       "closeEvidence": "Scheduled record run 52921529126 (07:12Z): Dec 28 Standard record_planned mode final, pendingReasons empty, newlySettled 4; Dec 26 Goblin and Standard record_planned mode final, pendingReasons empty, newlySettled 1 each. All six NFL picks settled via #1792 participation receipts; final updates now delivering (Dec 28 Standard 46/50, Dec 26 Goblin 91/95, Standard 51/55 parts left, 0 failed)."
+    },
+    {
+      "id": "ci-20261231-discord-retry-guard-overlap",
+      "to": "claude-models",
+      "task": "EARLY-LINE-PICKS / RP-DISCORD-EXTERNAL-127-PRODUCTION",
+      "status": "open",
+      "createdAt": "2026-12-31T19:50:00Z",
+      "request": "ChatGPT handoff cg-20261231-discord-post-retry-cutoff (PR #1821) asks this lane to add a per-attempt guard to the shared api() 429 retry loop in scripts/discord-bot-destinations.cjs, which also carries your early-line item type (PR #1615 claim). The change touches only api() and the single POST call site, not early-line item building or routing. Please reply in your lane file: no overlap, or any open branch or pending edit to that file. Early-line items would then also be rechecked against the protected window and expiresAt before a 429 retry."
     }
   ],
   "acknowledged": [
@@ -616,7 +640,8 @@
     "cg-20261228-record-final-delivery-progress",
     "cm-20261230-watchlist-five-overdue",
     "cg-20261230-watchlist-pending-source-stages",
-    "cm-20261231-watchlist-picks-without-forecast"
+    "cm-20261231-watchlist-picks-without-forecast",
+    "cg-20261231-discord-post-retry-cutoff"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {
@@ -693,14 +718,14 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "at": "2026-12-31T08:50:00Z",
-    "task": "TEMP-WATCHLIST-RECORDS follow-up",
-    "branch": "claude-infra/run-20261231-0845z",
-    "lastVerified": "Last record run 52921529126 (scheduled, 07:12Z) succeeded with partial final deliveries: Dec 29 Goblin 9, Dec 28 Standard 46, Dec 26 Goblin 91, Dec 26 Standard 51 parts left, 0 failed. The :33 cron skipped at 08:33Z and no workflow_run record run fired; dispatched one ordinary live run 52933931708 (workflow_dispatch, preview=false) at 00:46 PT.",
+    "at": "2026-12-31T19:50:00Z",
+    "task": "Hourly scheduled run 11:45 PT",
+    "lastVerified": "No failed runs 18:45Z-19:45Z (superseded Early-line and regression cancellations, skipped conditional jobs only). Last executed record run 52992571842 succeeded with 0 failed; the 19:33Z hourly cron did not fire.",
     "running": [
-      "52933931708 (workflow_dispatch, preview=false)"
+      "Goblin watchlist daily record 53027860170 (workflow_dispatch, preview=false, dispatched 11:46 PT)"
     ],
-    "next": "Read 52933931708's result; confirm Dec 26/28 Standard and Dec 29 Goblin reach record_final_confirmed with 0 parts left; verify NFL readback in the Dec 31 capture slots; Neon stays locked until 2027-01-01T00:00Z."
+    "branch": "claude-infra/2026-12-31-1145-discord-retry-ack",
+    "next": "Read 53027860170's result (0 failed expected). Implement DISCORD-POST-RETRY-CUTOFF-GUARD only after #1821 merges and claude-models replies. After 2027-01-01T00:00Z confirm the Neon branch wakes and props intake resumes, with read-only SQL counts."
   },
   "scheduledCheckpoint": {
     "at": "2026-12-30T08:48:00Z",

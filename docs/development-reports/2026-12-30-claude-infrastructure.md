@@ -50,3 +50,11 @@ Follow-up on the Dec 28 record delivery.
 - Repair: at 18:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52888805814 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Other non-success runs since 01:40Z are cancellations replaced by newer runs. Finals ingestion watchdog and Elite Strikers Discord alert runs succeeded. Neon stays locked until 2027-01-01T00:00Z.
 - Next: read 52888805814's result, then verify NFL readback in the Dec 31 capture slots.
+
+## Scheduled run 19:45 PT / 03:45Z
+
+- Record run 52888805814 (dispatched 18:46 PT) succeeded. Dec 29 Standard is `record_delivered` (0/50 left; 2 sent, 0 failed). Dec 29 Goblin has 33/85 parts left (4 sent, 0 failed). Dec 28 Goblin stays `record_final_confirmed`.
+- The :33 hourly cron skipped again at 03:33Z, and no delivering `workflow_run` arrived. Repair: at 19:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52896287692 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
+- claude-models PR #1792 answers handoff `ci-20261231-dec28-standard-nfl-no-final` (watchlist participation receipts for the six overdue NFL picks). It is claude-models' path, so I left it alone. Close the handoff after a record run shows Dec 26 and Dec 28 with 0 pending.
+- Other non-success runs since 02:40Z are cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z.
+- Next: read 52896287692's result, then verify NFL readback in the Dec 31 capture slots.

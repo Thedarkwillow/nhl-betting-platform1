@@ -50,7 +50,7 @@ jobs:
           MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
           MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
-        run: node scripts/resolve-pending-participation.cjs || echo '{"status":"participation_resolution_skipped"}'
+        run: node --max-old-space-size=8192 scripts/resolve-pending-participation.cjs || echo '{"status":"participation_resolution_skipped"}'
       - name: Audit participation settlements against platform rules (counts only)
         env:
           MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}

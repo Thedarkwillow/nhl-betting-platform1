@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-31T03:38:39Z",
+  "updatedAt": "2026-12-31T06:24:57Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -890,13 +890,14 @@
       "status": "active",
       "claimedAt": "2026-12-31T03:38:39Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
-      "branch": "claude/project-thread-otx4qe",
+      "branch": "claude/project-thread-h55yce",
       "paths": [
         "scripts/resolve-pending-participation.cjs",
-        "test/resolve-pending-participation.test.cjs"
+        "test/resolve-pending-participation.test.cjs",
+        ".github/workflows/paper-grade-performance.yml (participation step only)"
       ],
       "note": "Handoff ci-20261231-dec28-standard-nfl-no-final. Six posted NFL picks had no receipt because the resolver only read frozen forecasts. It now also examines overdue posted picks with an exact identity, under the same evidence checks.",
-      "next": "The first paper-grade run on merged code logs watchlist.resolved above 0 in the participation step; the next record runs then show Dec 26 and Dec 28 with 0 pending. Then release."
+      "next": "2026-12-31T06:24:57Z: #1792 did not work in production. The first run on it (52901386352) ran out of memory in the participation step, so no receipts were written; the step still shows green. Repair: finals are read once per sport, only the posted games are kept, superseded NFL files are released. Accept on the first paper-grade run on the repair: watchlist.resolved above 0; then record runs show Dec 26 and Dec 28 with 0 pending. Then release."
     }
   ],
   "handoffs": [
@@ -1452,31 +1453,31 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-31T03:38:39Z",
-    "task": "Settle posted watchlist picks that no forecast covers",
+    "at": "2026-12-31T06:24:57Z",
+    "task": "Participation step out of memory",
     "paths": [
       "scripts/resolve-pending-participation.cjs",
       "test/resolve-pending-participation.test.cjs",
+      ".github/workflows/paper-grade-performance.yml",
       "docs/development-reports/2026-12-31-claude-models.md"
     ],
-    "branch": "claude/project-thread-otx4qe",
-    "lastVerified": "Read-only replay 52894283806 on the real archive: 4 of 4 player markets resolved; Dec 26 and Dec 28 NFL picks all settle. Local tests pass.",
+    "branch": "claude/project-thread-h55yce",
+    "lastVerified": "Read-only replay 52914756941 on the real archive with the default heap: 4 of 4 watchlist markets and 502 forecasts resolved, peak 3.1 of 4.3 GB.",
     "running": [],
-    "accepted": "#1748 queued refresh (runs 52876295270, 52876589448); #1784 proofs written (run 52871261647).",
-    "nextSafeStep": "Read the participation step of the first paper-grade run on merged code, then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present.",
+    "nextSafeStep": "Read the participation step of the first paper-grade run on merged code. Then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present.",
     "previous": {
-      "at": "2026-12-31T00:22:46Z",
-      "task": "NBA legacy shot-chart proof",
+      "at": "2026-12-31T03:38:39Z",
+      "task": "Settle posted watchlist picks that no forecast covers",
       "paths": [
-        "scripts/nba-shot-zone-paper.cjs (legacy proof and readPackets)",
-        "test/nba-shot-zone-paper.test.cjs",
+        "scripts/resolve-pending-participation.cjs",
+        "test/resolve-pending-participation.test.cjs",
         "docs/development-reports/2026-12-31-claude-models.md"
       ],
-      "branch": "claude/project-thread-qcgt0x",
-      "lastVerified": "Read-only real-archive run 52869504259; local tests pass.",
+      "branch": "claude/project-thread-otx4qe",
+      "lastVerified": "Read-only replay 52894283806 on the real archive: 4 of 4 player markets resolved; Dec 26 and Dec 28 NFL picks all settle. Local tests pass.",
       "running": [],
-      "accepted": "#1775: intake run 52844743494 (23 games, 35 rows withheld).",
-      "nextSafeStep": "Read the first intake run on merged code, then the first 06 or 09 PT NBA freeze: shotZoneShadow still attached and trackingShotZoneCoverage present."
+      "accepted": "#1748 queued refresh (runs 52876295270, 52876589448); #1784 proofs written (run 52871261647).",
+      "nextSafeStep": "Read the participation step of the first paper-grade run on merged code, then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present."
     }
   }
 }

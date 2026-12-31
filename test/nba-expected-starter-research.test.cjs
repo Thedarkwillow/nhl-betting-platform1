@@ -64,3 +64,24 @@ test("historical denominators still fail closed on wrong current roster, future 
  f=fixture();f.projectedRows=[];f.history.push(...f.history.slice(0,4).map(h=>({...h,value:99})));
  a.equal(P.audit(f).totals.historicalMinutesOffers,0);
 });
+
+test("every exact eligible offer and every historical-contrast offer has one projection disposition",()=>{
+ const reasons=["NoVerifiedExpectedFive","PlayerNotExpectedStarter","Adverse","InsufficientMinutes","InsufficientStarterSamples","InsufficientBenchSamples","EstimateUnverified","Projected"];
+ const check=(f,expected,supported)=>{
+  const x=P.diagnostics(P.audit(f)),tot=x.totals;
+  for(const g of [tot,...Object.values(x.byGroup)]){
+   a.equal(reasons.reduce((s,k)=>s+g["projection"+k],0),g.exactIdentityOffers);
+   a.equal(reasons.reduce((s,k)=>s+g["historicalContrast"+k],0),g.historicalStarterBenchSupportedOffers);
+  }
+  a.equal(tot["projection"+expected],2);a.equal(tot["historicalContrast"+expected],supported?2:0);
+  a.equal(tot.projectedMinutesOffers,expected==="Projected"?2:0);
+  a.equal(x.positiveParticipationVerified,false);a.equal(x.currentLineupVerified,false);a.equal(x.approved,false);
+ };
+ check(fixture(),"Projected",true);
+ let f=fixture();f.projectedRows=[];check(f,"NoVerifiedExpectedFive",true);
+ f=fixture();f.events[0].roster.push({playerId:"7",team:"AAA"});f.projectedRows[0].playerId="7";check(f,"PlayerNotExpectedStarter",true);
+ f=fixture();f.claimsFor=()=>[{team:"AAA",playerId:"2",kind:"out"}];check(f,"Adverse",true);
+ f=fixture();f.history=f.history.slice(0,6);check(f,"InsufficientMinutes",true);
+ f=fixture();f.historyRoles=f.historyRoles.filter((r,i)=>i%2===1||i===0);check(f,"InsufficientStarterSamples",false);
+ f=fixture();f.historyRoles=f.historyRoles.filter((r,i)=>i%2===0||i===1);check(f,"InsufficientBenchSamples",false);
+});

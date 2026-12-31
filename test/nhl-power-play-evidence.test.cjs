@@ -32,6 +32,18 @@ t("official Event Summary team heading uses the same exact HTML text decoding as
  for(const entity of ["&nbsp;","&#160;"]){const html=f.html.replace("Test AAA","Test"+entity+"AAA").replace("Test BBB","Test"+entity+"BBB");a.deepEqual(P.parse(html,f.game,f.landing,f.expected),plain);}
  for(const html of [f.html.replace("Test AAA","Other&nbsp;AAA"),f.html.replace("Test AAA","Test&nbsp;CCC")])a.throws(()=>P.parse(html,f.game,f.landing,f.expected),/nhl_pp_summary_team_name/);
 });
+t("team heading decodes equivalent official HTML character references exactly once",()=>{
+ const f=fixture();
+ f.game.awayTeam.placeName.default="Montréal";f.game.awayTeam.commonName.default="Canadiens";
+ f.html=f.html.replace("Test AAA","Montréal Canadiens");
+ const plain=P.parse(f.html,f.game,f.landing,f.expected);
+ for(const label of ["Montr&eacute;al Canadiens","Montr&#233;al Canadiens","Montr&#xE9;al Canadiens","Montréal&#xA0;Canadiens","MONTR&Eacute;AL CANADIENS"]){
+  const html=f.html.replace("Montréal Canadiens",label);a.deepEqual(P.parse(html,f.game,f.landing,f.expected),plain,label);
+ }
+ for(const label of ["Montr&amp;eacute;al Canadiens","Montr&#xE9;al Bruins","Montr&#x110000;al Canadiens","Montr&#0;al Canadiens","Montr&unknown;al Canadiens","Montr&#x3c;éal Canadiens","Montr&eacute;al Canadiens&#x200B;"]){
+  a.throws(()=>P.parse(f.html.replace("Montréal Canadiens",label),f.game,f.landing,f.expected),/nhl_pp_summary_team_name/,label);
+ }
+});
 t("bounded archive claims, immutable raw data and reparse; reject tampered source",async()=>{
  const f=fixture(),m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,b)=>{if(m.has(k))return false;m.set(k,b);return true;}},store=async(a,k,b)=>{if(!await a.putIfAbsent(k,b))throw Error("duplicate");};
  const rp={packetSha256:h,readbackAt:at,rows:f.expected.roster.map(x=>({...x,eventId,startAt,opponent:x.team==="AAA"?"BBB":"AAA"}))},events=[{sport:"NHL",observedAt:at,startAt:"2026-12-21T01:00:00Z",teams:[{code:"AAA"},{code:"CCC"}]}];

@@ -3,6 +3,31 @@
 // Official final gamecenter box and landing: exact player IDs and PP goals/assists.
 const dt=Date.parse,canon=x=>String(x??"").normalize("NFD").replace(/\p{M}/gu,"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 const clean=x=>x.replace(/<[^>]*>/g,"").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").trim();
+// Decode only genuine team-heading text references, once. The final
+// comparison remains the same exact canonical official box team name;
+// no abbreviations, nickname aliases, or inferred teams are introduced.
+function summaryTeamHeading(raw){
+ const named={nbsp:" ",amp:"&",apos:"'",eacute:"é",Eacute:"É"};
+ let out="",end=0;
+ for(const m of raw.matchAll(/&(?:#(x[0-9a-f]+|[0-9]+)|([a-z][a-z0-9]*));/gi)){
+  const prefix=raw.slice(end,m.index);if(prefix.includes("&"))return null;
+  let c;
+  if(m[1]){
+   const token=m[1],n=token.toLowerCase().startsWith("x")?Number.parseInt(token.slice(1),16):Number(token);
+   if(!Number.isSafeInteger(n)||n<1||n>0x10ffff)return null;
+   c=String.fromCodePoint(n);
+   // Letters, marks, digits and ordinary visible name punctuation only.
+   // Control, format, markup and non-name entity escapes remain held.
+   if(!/^[\p{L}\p{M}\p{Nd}\p{Zs}.'&-]$/u.test(c))return null;
+  }else{
+   const k=/^(?:nbsp|amp)$/i.test(m[2])?m[2].toLowerCase():m[2];
+   if(!Object.hasOwn(named,k))return null;c=named[k];
+  }
+  out+=prefix+c;end=m.index+m[0].length;
+ }
+ const rest=raw.slice(end);if(rest.includes("&"))return null;
+ return out+rest;
+}
 const cells=s=>[...s.matchAll(/<td\b[^>]*>(.*?)<\/td>/gis)].map(m=>clean(m[1]));
 const time=s=>{const m=String(s??"").match(/^(\d{1,2}):([0-5]\d)$/);return m?60*Number(m[1])+Number(m[2]):null;};
 const rows=s=>[...s.matchAll(/<tr(?:\s[^>]*)?>((?:(?!<tr\b).)*?)<\/tr>/gis)].map(m=>m[1]);
@@ -150,9 +175,8 @@ function parse(html,box,landing,expected){
   const cls=side==="away"?"visitorsectionheading":"homesectionheading",marker=new RegExp('<td[^>]*colspan="3"[^>]*rowspan="2"[^>]*'+cls+'[^>]*>([^<]+)</td>','gi');
   const marks=[...html.matchAll(marker)];
   if(marks.length!==1)throw Error("nhl_pp_summary_team_marker");
-  // Apply the existing exact HTML cell text decoder to the heading as well;
-  // a nonbreaking space is not a different team name.
-  if(canon(clean(marks[0][1]))!==canon(tm.placeName?.default+" "+tm.commonName?.default))throw Error("nhl_pp_summary_team_name");
+  const teamHeading=summaryTeamHeading(marks[0][1]),place=tm.placeName?.default,common=tm.commonName?.default;
+  if(teamHeading===null||typeof place!=="string"||typeof common!=="string"||!canon(place)||!canon(common)||canon(teamHeading)!==canon(place+" "+common))throw Error("nhl_pp_summary_team_name");
   const body=html.slice(marks[0].index),headingEnd=body.indexOf("</tr>"),header=rows(body.slice(headingEnd+5))[0];
   if(JSON.stringify(cells(header??""))!==JSON.stringify(["TOT","SHF","AVG","PP","SH","EV"]))throw Error("nhl_pp_summary_columns");
   const end=body.indexOf("TEAM TOTALS");if(end<0)throw Error("nhl_pp_summary_totals");

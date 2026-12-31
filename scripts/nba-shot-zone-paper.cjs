@@ -135,7 +135,41 @@ async function persist(archive,d,now=clock,slot="daily"){
   attempts:d.games.reduce((s,g)=>s+g.rows.reduce((t,r)=>t+r.zones.reduce((u,z)=>u+z[0],0),0),0),readbackAt,packetSha256:digest,
   rawRowsPublished:0,paidRequests:0};
 }
+// Packets built from the retained history before December 30, 2026 21:27 UTC could hold a chart whose attempts do not add up
+// to the player's box, and they do not carry the box attempts. They are immutable, so a separate append-only proof, keyed by
+// the exact packet digest, lists the rows that match and those that do not. Reads before LEGACY_PROOF_FROM are unchanged, so
+// earlier forecasts replay identically. From then on a legacy game without a proof known at that time gives no evidence.
+const LEGACY_PROOF_FROM="2026-12-31T13:00:00.000Z",PROOF="morning/nba-shot-zone-legacy-proof-v1/";
+const isLegacy=g=>g.source==="ESPN reconciled history archive"&&g.coordinateFrame==="espn_halfcourt_checked_shot_distances_v1"&&g.withheldRows===undefined;
+async function readLegacyProof(archive,packetSha256,at){
+ const k=PROOF+packetSha256,b=await archive.read(k+"/receipt.json",{missingOk:true});if(!b)return null;
+ const r=JSON.parse(b);
+ if(r.kind!=="nba_shot_zone_legacy_proof_receipt_v1"||!time(r.readbackAt)||!digest(r.sha256))throw Error("invalid_shot_proof_receipt");
+ if(dt(r.readbackAt)>dt(at))return null;
+ const raw=await archive.read(k+"/"+r.sha256+".json");
+ if(sha(raw)!==r.sha256)throw Error("shot_proof_digest_mismatch");
+ const d=JSON.parse(raw);
+ if(d.kind!=="nba_shot_zone_legacy_proof_v1"||d.packetSha256!==packetSha256||!time(d.observedAt)||dt(d.observedAt)>dt(r.readbackAt)||!Array.isArray(d.games))throw Error("invalid_shot_proof");
+ return d;
+}
+function applyLegacyProof(p,proof){
+ const by=indexed(proof?.games??[],x=>x.eventId);
+ return {...p,games:p.games.flatMap(g=>{
+  if(!isLegacy(g))return [g];
+  const x=by.get(g.eventId);if(x?.status!=="proved"||x.independentDigest!==g.independentDigest||x.officialDigest!==g.officialDigest)return [];
+  const ok=new Set(x.exactPlayerIds);return [{...g,rows:g.rows.filter(r=>ok.has(r.playerId))}];
+ })};
+}
 async function readPackets(archive,at){
+ const packets=await readStoredPackets(archive,at);
+ if(dt(at)<dt(LEGACY_PROOF_FROM))return packets;
+ const out=[];
+ for(let i=0;i<packets.length;i+=6)out.push(...await Promise.all(packets.slice(i,i+6).map(async p=>
+  p.games.some(isLegacy)?applyLegacyProof(p,await readLegacyProof(archive,p.sha256,at)):p)));
+ return out;
+}
+// Exactly what was archived. Only the intake uses this: a stored game stays known even when its rows are excluded below.
+async function readStoredPackets(archive,at){
  const packets=[];
  const keys=[];for(let i=0;i<60;i++)for(const slot of slots){const day=new Date(dt(at)-i*86400000).toISOString();if(day.slice(0,10)>=(slot==="propline"?"2026-12-20":"2026-11-28"))keys.push({day,k:base(day,slot)});}
  for(let i=0;i<keys.length;i+=6)for(const {day,k,b} of await Promise.all(keys.slice(i,i+6).map(async x=>({...x,b:await archive.read(x.k+"/receipt.json",{missingOk:true})})))){
@@ -235,16 +269,19 @@ async function fetchBytes(url){
  if(tail!=="\n200")throw Error("source_http_"+tail.slice(1));
  return stdout.subarray(0,-4);
 }
+const finals=root=>path.join(root,"research/pickfinder-public-validation-v1/nba-final-history");
 function retained(root,at){
- const dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history"),seen=new Set();
- return fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x)).flatMap(x=>{
+ const dir=finals(root),seen=new Set();
+ return fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x)).flatMap(x=>officialFinal(dir,x,at))
+  .sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id));
+}
+function officialFinal(dir,x,at){
   const raw=fs.readFileSync(path.join(dir,x));if(sha(raw)!==x.slice(0,-5))return [];
   const d=JSON.parse(raw),url=d.sourceUrl;
   const m=/^https:\/\/www\.nba\.com\/game\/([a-z]{3})-vs-([a-z]{3})-(002\d{7})\/box-score$/.exec(url??"");
   if(!m||d.kind!=="nba_official_web_final_history_v1"||!d.officialFinalClockVerified||dt(d.capturedAt)>dt(at)||
     !digest(d.scheduleEvidence?.independentResponseSha256)||Number(m[3])!==d.gameId)return [];
   return [{id:m[3],away:m[1].toUpperCase(),home:m[2].toUpperCase(),url,doc:d,raw}];
- }).sort((a,b)=>dt(b.doc.startAt)-dt(a.doc.startAt)).filter(x=>!seen.has(x.id)&&seen.add(x.id));
 }
 // Select useful recent games across the target teams, rather than repeatedly
 // sampling the latest date. Reserve a reference game for league breadth.
@@ -285,19 +322,55 @@ function retainedGame(d,t){
  return {eventId:t.id,startAt:new Date(dt(d.startAt)).toISOString(),home:t.home,away:t.away,officialDigest:sha(t.raw),independentDigest:d.responseSha256,
   source:"ESPN reconciled history archive",coordinateFrame:"espn_halfcourt_checked_shot_distances_v1",withheldRows,rows};
 }
+// One unreadable record rejects its own game only; archive transport errors still stop the run.
+async function historyDocument(archive,eventId,at){
+ const m=await archive.read("morning/nba-espn-history-v1/done/"+Number(eventId)+".json",{missingOk:true});if(!m)return {error:"not_in_history_archive"};
+ let key,doc;try{key=JSON.parse(m).key;}catch{}if(typeof key!=="string"||!key.startsWith("morning/nba-espn-history-v1/"))return {error:"history_marker"};
+ const b=await archive.read(key,{missingOk:true});if(!b||!key.endsWith("-"+sha(b).slice(0,16)+".json"))return {error:"history_digest"};
+ try{doc=JSON.parse(b);}catch{return {error:"history_document"};}
+ return dt(doc?.observedAt)<=dt(at)?{doc,key,sha256:sha(b)}:{error:"history_clock"};
+}
+// Rebuild one stored legacy game from the same source response and the same official final, then compare it row by row.
+async function proveLegacyGame(archive,g,packet,{root}){
+ const out={eventId:g.eventId,officialDigest:g.officialDigest,independentDigest:g.independentDigest},fail=reason=>({...out,status:"unproved",reason});
+ const file=g.officialDigest+".json",dir=finals(root),t=fs.existsSync(path.join(dir,file))?officialFinal(dir,file,packet.observedAt)[0]:null;
+ if(!t||t.id!==g.eventId)return fail("official_final_missing");
+ const {error,doc,key:historyKey,sha256:historySha256}=await historyDocument(archive,g.eventId,packet.observedAt);if(error)return fail(error);
+ if(doc.responseSha256!==g.independentDigest)return fail("source_response_differs");
+ let now;try{now=retainedGame(doc,t);}catch(e){return fail(/^[a-z_]+$/.test(e.message)?e.message:"unverified_game");}
+ if(now.home!==g.home||now.away!==g.away||now.startAt!==g.startAt)return fail("game_scope_differs");
+ const same=r=>key(r.playerId,r.team,r.opponent,r.zones,r.ft,r.points,r.threes),exact=new Set(now.rows.map(same)),box=new Set(doc.players.map(p=>String(p.playerId)));
+ if(g.rows.some(r=>!box.has(r.playerId)))return fail("roster_differs");
+ const exactPlayerIds=g.rows.filter(r=>exact.has(same(r))).map(r=>r.playerId);
+ if([g.home,g.away].some(x=>g.rows.filter(r=>r.team===x&&exactPlayerIds.includes(r.playerId)).length<5))return fail("too_few_exact_rows");
+ return {...out,status:"proved",historyKey,historySha256,exactPlayerIds,excludedPlayerIds:g.rows.map(r=>r.playerId).filter(k=>!exactPlayerIds.includes(k))};
+}
+// Bounded by the packets already stored: each packet digest is proved once, never overwritten, and needs no source request.
+async function proveLegacy(archive,{now=clock,root=ROOT,write=true}={}){
+ const t=now(),out={status:"legacy_shot_proof",packets:0,alreadyProved:0,written:0,games:0,proved:0,rows:0,exactRows:0,excludedRows:0,unproved:{},sourceRequests:0,rawRowsPublished:0};
+ for(const p of await readStoredPackets(archive,t)){
+  const legacy=p.games.filter(isLegacy);if(!legacy.length)continue;
+  out.packets++;
+  const count=games=>{for(const g of games){out.games++;if(g.status!=="proved"){out.unproved[g.reason]=(out.unproved[g.reason]??0)+1;continue;}
+   out.proved++;out.exactRows+=g.exactPlayerIds.length;out.excludedRows+=g.excludedPlayerIds.length;}};
+  out.rows+=legacy.reduce((n,g)=>n+g.rows.length,0);
+  const held=await readLegacyProof(archive,p.sha256,t);if(held){out.alreadyProved++;count(held.games);continue;}
+  const games=[];for(let i=0;i<legacy.length;i+=8)games.push(...await Promise.all(legacy.slice(i,i+8).map(g=>proveLegacyGame(archive,g,p,{root}))));
+  count(games);if(!write)continue;
+  const k=PROOF+p.sha256,b=Buffer.from(JSON.stringify({kind:"nba_shot_zone_legacy_proof_v1",packetSha256:p.sha256,observedAt:t,games})+"\n"),digest=sha(b);
+  await immutable(archive,k+"/"+digest+".json",b);
+  await immutable(archive,k+"/receipt.json",Buffer.from(JSON.stringify({kind:"nba_shot_zone_legacy_proof_receipt_v1",readbackAt:now(),sha256:digest})+"\n"));out.written++;
+ }
+ return out;
+}
 async function collectRetained(archive,{now,root,slot}){
  const t=now(),out={sourceRequests:0,paidRequests:0,rawRowsPublished:0};
  if(await archive.read(base(t,slot)+"/receipt.json",{missingOk:true}))return {...out,status:"existing_shot_packet_no_refetch"};
- const previous=new Set((await readPackets(archive,t)).flatMap(p=>p.games.filter(g=>g.coordinateFrame!=="propline_nba_tracking_zones_v1").map(g=>g.eventId)));
+ const previous=new Set((await readStoredPackets(archive,t)).flatMap(p=>p.games.filter(g=>g.coordinateFrame!=="propline_nba_tracking_zones_v1").map(g=>g.eventId)));
  const targets=retained(root,t).filter(x=>!previous.has(x.id)&&dt(x.doc.startAt)<dt(t)&&dt(t)-dt(x.doc.startAt)<=60*86400000).slice(0,200),games=[],rejected={},withheld={games:0,playerRows:0};
  const reject=k=>{rejected[k]=(rejected[k]??0)+1;};
  for(let i=0;i<targets.length;i+=8)for(const g of await Promise.all(targets.slice(i,i+8).map(async x=>{
-  const m=await archive.read("morning/nba-espn-history-v1/done/"+Number(x.id)+".json",{missingOk:true});if(!m){reject("not_in_history_archive");return null;}
-  // One unreadable record rejects its own game only; archive transport errors still stop the run.
-  let k,d;try{k=JSON.parse(m).key;}catch{}if(typeof k!=="string"||!k.startsWith("morning/nba-espn-history-v1/")){reject("history_marker");return null;}
-  const b=await archive.read(k,{missingOk:true});if(!b||!k.endsWith("-"+sha(b).slice(0,16)+".json")){reject("history_digest");return null;}
-  try{d=JSON.parse(b);}catch{reject("history_document");return null;}
-  if(!(dt(d?.observedAt)<=dt(t))){reject("history_clock");return null;}
+  const {error,doc:d}=await historyDocument(archive,x.id,t);if(error){reject(error);return null;}
   let g;try{g=retainedGame(d,x);validate({kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:t,games:[g]});}
   catch(e){reject(/^[a-z_]+$/.test(e.message)?e.message:"unverified_game");return null;}
   if(g.withheldRows){withheld.games++;withheld.playerRows+=g.withheldRows;}
@@ -375,12 +448,13 @@ async function collect(archive,{now=clock,fetcher=fetchBytes,root=ROOT,slot="dai
 }
 if(require.main===module)(async()=>{
  const cron=process.env.GITHUB_EVENT_SCHEDULE??"",slot=cron.startsWith("55 12 ")?"midday":cron.startsWith("55 20 ")?"evening":process.env.GITHUB_EVENT_NAME==="schedule"?"daily":"midday";
- const r=await collect(archiveFrom(process.env),{slot});
+ const archive=archiveFrom(process.env),r=await collect(archive,{slot});
  console.log(JSON.stringify(r));
+ console.log(JSON.stringify(await proveLegacy(archive)));
  if(["no_independent_box_reconciled_games"].includes(r.status))process.exitCode=1;
 })().catch(e=>{
- const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+)$/.test(e.message)?e.message:"shot_intake_unverified";
+ const message=/^(no_independent_box_reconciled_games|r2_[a-z_]+|invalid_shot_[a-z_]+|shot_[a-z_]+|immutable_readback_mismatch)$/.test(e.message)?e.message:"shot_intake_unverified";
  console.error(JSON.stringify({status:message,rawRowsPublished:0,paidRequests:0}));process.exitCode=1;
 });
-module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,prepare,prepareTracking,attachTracking,collect,prioritize,retained,fetchBytes};
+module.exports={REV,Z,zone,reconcile,reconcileCdn,validate,persist,readPackets,readStoredPackets,proveLegacy,isLegacy,LEGACY_PROOF_FROM,prepare,prepareTracking,attachTracking,collect,prioritize,retained,fetchBytes};
 

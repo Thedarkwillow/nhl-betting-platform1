@@ -131,3 +131,39 @@ test("production shot intake uses the retained reconciled history and requests n
   a.equal((await collect(archive,{now:()=>now,root,slot:"midday"})).status,"no_new_verified_games");
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test("legacy retained charts count only with a proof archived before the forecast",async()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{sha}=require("../scripts/morning-board-identity-join.cjs"),{proveLegacy,LEGACY_PROOF_FROM}=require("../scripts/nba-shot-zone-paper.cjs");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"legacy-")),dir=path.join(root,"research/pickfinder-public-validation-v1/nba-final-history"),startAt="2026-12-18T00:00:00.000Z";fs.mkdirSync(dir,{recursive:true});
+ const m=new Map(),archive={read:async k=>m.get(k)??null,putIfAbsent:async(k,v)=>!m.has(k)&&!!m.set(k,v)},H="morning/nba-espn-history-v1/",games=[];
+ const add=(gameId,{doc=x=>x,game=x=>x,history=true}={})=>{
+  const players=["ORL","WAS"].flatMap((team,j)=>Array.from({length:6},(_,i)=>({playerId:String(gameId%100*100+j*10+i),team,zones:[[2,1],[0,0],[0,0],[1,1],[0,0]],fga:3,fgm:2,tpa:1,ftm:1,pts:6,tpm:1})));
+  const official=Buffer.from(JSON.stringify({kind:"nba_official_web_final_history_v1",gameId,startAt,capturedAt:"2026-12-18T06:00:00Z",officialFinalClockVerified:true,scheduleEvidence:{independentResponseSha256:digest},sourceUrl:"https://www.nba.com/game/was-vs-orl-00"+gameId+"/box-score",
+   rows:players.map(p=>({playerId:Number(p.playerId),team:p.team,appeared:true,points:p.pts,threePointersMade:p.tpm,fieldGoalsAttempted:p.fga,fieldGoalsMade:p.fgm,threePointersAttempted:p.tpa,freeThrowsMade:p.ftm}))}));
+  fs.writeFileSync(path.join(dir,sha(official)+".json"),official);
+  const d=doc({kind:"nba_espn_reconciled_game_v1",gameId:String(gameId),startAt,home:"ORL",away:"WAS",observedAt:"2026-12-18T10:00:00Z",responseSha256:digest,shotFrame:{status:"verified"},players}),b=Buffer.from(JSON.stringify(d)),k=H+"games/2026-12/"+gameId+"-"+sha(b).slice(0,16)+".json";
+  if(history){m.set(k,b);m.set(H+"done/"+gameId+".json",Buffer.from(JSON.stringify({key:k})));}
+  games.push(game({eventId:"00"+gameId,startAt,home:"ORL",away:"WAS",officialDigest:sha(official),independentDigest:digest,source:"ESPN reconciled history archive",coordinateFrame:"espn_halfcourt_checked_shot_distances_v1",
+   rows:d.players.map(p=>({playerId:p.playerId,team:p.team,opponent:p.team==="ORL"?"WAS":"ORL",zones:p.zones,ft:p.ftm,points:p.pts,threes:p.tpm}))}));
+ };
+ add(22600401);
+ add(22600402,{doc:d=>{d.players[1].zones=[[3,1],[0,0],[0,0],[1,1],[0,0]];return d;}});           // one attempt over the box
+ add(22600403,{game:g=>({...g,rows:g.rows.map((r,i)=>i===2?{...r,zones:[[1,1],[1,0],[0,0],[1,1],[0,0]]}:r)})}); // stored row differs from its source
+ add(22600404,{game:g=>({...g,independentDigest:"b".repeat(64)})});add(22600405,{history:false});add(22600406,{game:g=>({...g,officialDigest:"c".repeat(64)})});
+ add(22600407,{doc:d=>{for(const i of [0,1])d.players[i].zones=[[3,1],[0,0],[0,0],[1,1],[0,0]];return d;}});
+ add(22600408,{game:g=>({...g,withheldRows:0})});                                                     // written under the exact-row rule
+ try{
+  await persist(archive,{kind:"nba_box_reconciled_shot_zone_packet_v1",observedAt:"2026-12-20T21:00:00.000Z",games},()=>"2026-12-20T21:00:01.000Z");
+  const before="2026-12-31T12:59:59Z",late="2026-12-31T15:00:00Z",ids=async at=>(await readPackets(archive,at))[0].games.map(g=>g.eventId.slice(-1)+":"+g.rows.length).join();
+  a.equal(await ids(LEGACY_PROOF_FROM),"8:12");                                                       // no proof: no legacy evidence
+  const dry=await proveLegacy(archive,{root,write:false,now:()=>"2026-12-31T14:00:00.000Z"});a.equal(dry.written,0);a.equal(await ids(late),"8:12");
+  const r=await proveLegacy(archive,{root,now:()=>"2026-12-31T14:00:00.000Z"});
+  a.equal(r.written,1);a.equal(r.games,7);a.equal(r.proved,3);a.equal(r.exactRows,34);a.equal(r.excludedRows,2);
+  a.deepEqual(r.unproved,{source_response_differs:1,not_in_history_archive:1,official_final_missing:1,too_few_exact_rows:1});
+  a.equal(await ids(late),"1:12,2:11,3:11,8:12");
+  a.equal(await ids("2026-12-31T13:30:00Z"),"8:12");                                                  // proof not yet known
+  a.equal((await ids(before)).split(",").length,8);                                                   // earlier forecasts replay unchanged
+  const again=await proveLegacy(archive,{root,now:()=>late});a.equal(again.written,0);a.equal(again.alreadyProved,1);a.equal(again.excludedRows,2);
+  const k=[...m.keys()].find(k=>k.includes("legacy-proof")&&!k.endsWith("receipt.json"));m.set(k,Buffer.from("{}"));await a.rejects(readPackets(archive,late),/shot_proof_digest_mismatch/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

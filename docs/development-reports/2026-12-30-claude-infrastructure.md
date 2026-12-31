@@ -43,3 +43,10 @@ Follow-up on the Dec 28 record delivery.
 - Dec 26 `pendingDetail` is now printed. Goblin's pick is NFL fg_made Higher and Standard's is NFL receiving_targets Higher. Both are `final_missing` with stage `no_player_game_final`. All six overdue picks (Dec 26 ×2, Dec 28 Standard ×4) are NFL picks with no verified player-game final. I added the Dec 26 counts to handoff `ci-20261231-dec28-standard-nfl-no-final` for claude-models.
 - The other non-success runs since 00:40Z are cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z.
 - Next: verify NFL readback in the Dec 31 capture slots.
+
+## Scheduled run 18:45 PT / 02:45Z
+
+- No Goblin watchlist daily record run had fired since 52875491157 (01:03Z). The :33 hourly cron was skipped twice and no delivering `workflow_run` arrived. Dec 29 still had Goblin 37/85 and Standard 2/50 parts left.
+- Repair: at 18:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52888805814 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
+- Other non-success runs since 01:40Z are cancellations replaced by newer runs. Finals ingestion watchdog and Elite Strikers Discord alert runs succeeded. Neon stays locked until 2027-01-01T00:00Z.
+- Next: read 52888805814's result, then verify NFL readback in the Dec 31 capture slots.

@@ -239,3 +239,46 @@ merged code shows it.
 - Handed to chatgpt: historical discovery downloads 13.4 GB per report and recovered 0 of 20,894 targets
   (cm-20261231-historical-discovery-future-targets).
 - Still open: #1729 after the next NFL game, and the December 31 07:45 PT snapshot.
+
+---
+
+# 18:15 UTC run: the fixed NHL opening-line rule is now checked every week
+
+Step 2 of `2026-12-26-sellable-hit-rate-plan.md` fixed one rule for NHL games from December 27: V1's side on the first Standard line seen, when V1 is at least
+10 points from 50%. Nothing reported it, and the check did not yet count a prop on both platforms once.
+
+## Change
+
+`scripts/preview/early-line-edge.cjs` with `EDGE_RULE=nhl` reports only this rule, and `nhl-opening-line-rule.yml` runs it on Mondays. It reads
+the archive, writes nothing and uses no paid data. These details were settled before any result from December 27 on was read:
+
+- One pick per player, game and market: PrizePicks before Underdog, then the line seen first. A push on the chosen line is not replaced.
+- A forecast made for a later line than the first one does not count, nor does one made at or after the start.
+- The rule is judged at two points only, 300 and 600 picks, on whole slates in date order and after at least 15 slates. Weekly figures
+  before that are progress, not a verdict.
+
+## First reading
+
+Run 53019102854, real archive, four slates (December 27 to 30): 691 graded Standard lines, 536 without a strong lean, 23 repeats.
+
+| | Picks | Hit rate | 95% interval over slates |
+| --- | --- | --- | --- |
+| All | 132 | 63.6% | 57.0-79.5% |
+| V1 Higher | 31 | 67.7% | 57.1-81.8% |
+| V1 Lower | 101 | 62.4% | 54.9-79.3% |
+
+By slate: 15 of 20, 18 of 32, 35 of 61, 16 of 19. Brier score 0.229, against 0.250 for a coin flip. **Status: collecting.** Four slates give an unreliable
+interval, and the verdict needs 300 picks over 15 slates, so mid-January at the earliest. No threshold changes before then.
+
+## Accepted
+
+- #1815: in paper-grade run 53005956927 the context-hold days took 114 s (331 s before) and the qualification snapshot reads 43 s (167 s in run
+  52979758371). The report job took 50 minutes, against 69. Claim released.
+- December 31 07:45 PT snapshot 52993270611: 16,334 of 16,334 rows, identical check passed with four shards, done 09:16 PT.
+
+## State
+
+- Qualification report at 17:48 UTC: 112 slices pass (110 on settled slates), 68 beat 50%, 0 calibrated.
+- Backlog at 17:19 UTC: 16,620, all NFL games that have not started.
+- Red runs of the last day: Neon intake (free-plan limit until January 1) and two Goblin record runs before the December 31 fix; later record runs passed.
+- Still open: #1729 after the next NFL game.

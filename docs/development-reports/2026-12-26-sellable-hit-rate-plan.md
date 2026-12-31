@@ -135,7 +135,7 @@ Willow asked for the same picture for NBA, NFL and esports. Standard lines, agai
 ## Reproduce
 
 `scripts/preview/early-line-edge.cjs`, with tests in `test/early-line-edge-preview.test.cjs`. It reads the restricted
-archive and logs counts and rates only. For step 2, run it with `EDGE_SPLIT=2026-12-27` and read the `later` part, after adding the rule
-that a prop on both platforms counts once. The branch-only workflow that ran it is not merged. Other figures come from
+archive and logs counts and rates only. For step 2, use `EDGE_RULE=nhl` or read the Monday
+`nhl-opening-line-rule.yml` run (added December 31; a prop on both platforms counts once). The branch-only workflow that ran it is not merged. Other figures come from
 `data/model-qualification.json` (07:57 UTC), `data/standard-calibration-research.json` (08:21 UTC) and
 `data/tier-challenger-research.json` (04:18 UTC), all December 26.

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-31T15:24:49Z",
+  "updatedAt": "2026-12-31T18:45:28Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -641,7 +641,7 @@
         "docs/development-reports/2026-12-22-early-line-edge.md (correction note only)"
       ],
       "note": "Corrects the Dec 22 early-line report: Underdog 'balanced' lines with changed payouts were counted as Standard. The 71% NHL strong-lean figure is 68.7% at an average 0.75x, 51.4% after payouts (read-only run 51923471867). NHL Standard opening-line rule fixed for games from 2026-12-27: frozen V1, at least 10 points from 50%, first line seen without a polling gap, neutral payout. Do not change it midway.",
-      "next": "2026-12-31T12:46:06Z: step 1 implemented (offeredPayout per slice, claim QUALIFICATION-OFFERED-PAYOUT). Around mid-January rerun the preview for the fixed NHL rule once 300 picks over 15 slates are graded. No jobs are running."
+      "next": "2026-12-31T18:45:28Z: step 2 is reported weekly by nhl-opening-line-rule.yml (Mondays 20:50 UTC). First reading, run 53019102854: 132 picks over 4 slates, 63.6%, collecting. Judge only at 300 picks over 15 slates; do not change the rule midway."
     },
     {
       "task": "EARLY-LINE-WATCH / EARLY-LINE-PICKS",
@@ -937,7 +937,7 @@
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / INDEXED-READ-AHEAD",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-31T15:24:49Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-t7ijzy",
@@ -951,7 +951,24 @@
         "docs/development-reports/2026-12-31-claude-models.md"
       ],
       "note": "The paper-grade report job took 41 to 72 of its 90 minutes over the last 14 runs. Hold, reforecast and rescore documents were read one at a time; readIndexed requests 8 ahead and returns the same documents in the same order.",
-      "next": "First paper-grade run on merged code: context-holds day reads well under 331 s and qualification snapshot reads under 157 s (run 52969270160), with the same decisionDocs and rescoreDocs growth. Then release."
+      "next": "Accepted (#1815): paper-grade run 53005956927 read the context-hold days in 114 s against 331 s and the qualification snapshots in 43 s against 167 s; report job 50 min against 69. No open work.",
+      "releasedAt": "2026-12-31T18:45:28Z"
+    },
+    {
+      "task": "SELLABLE-HIT-RATE-PLAN step 2 / NHL-OPENING-LINE-RULE-CHECK",
+      "status": "active",
+      "claimedAt": "2026-12-31T18:45:28Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-mms9no",
+      "paths": [
+        "scripts/preview/early-line-edge.cjs",
+        "test/early-line-edge-preview.test.cjs",
+        ".github/workflows/nhl-opening-line-rule.yml",
+        "docs/development-reports/2026-12-26-sellable-hit-rate-plan.md",
+        "docs/development-reports/2026-12-31-claude-models.md"
+      ],
+      "note": "Read-only weekly report of the rule fixed 2026-12-26. No gate, frozen model, forecast or delivery change.",
+      "next": "Accept when the first scheduled or dispatched run on main logs nhl_opening_line_rule. Then read it weekly."
     }
   ],
   "handoffs": [
@@ -1526,37 +1543,35 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-31T15:24:49Z",
-    "task": "Read indexed archive documents ahead in the paper-grade report",
+    "at": "2026-12-31T18:45:28Z",
+    "task": "Repeatable check of the fixed NHL opening-line rule",
     "paths": [
-      "src/indexed-archive-documents.cjs",
-      "test/indexed-archive-documents.test.cjs",
-      "scripts/context-holds.cjs (readHolds only)",
-      "scripts/pregame-reforecast.cjs (readReforecasts only)",
-      "scripts/v5-pregame-rescore.cjs (readRescores only)",
-      ".github/workflows/paper-grade-performance.yml (test list and paths only)",
+      "scripts/preview/early-line-edge.cjs",
+      "test/early-line-edge-preview.test.cjs",
+      ".github/workflows/nhl-opening-line-rule.yml",
+      "docs/development-reports/2026-12-26-sellable-hit-rate-plan.md",
       "docs/development-reports/2026-12-31-claude-models.md"
     ],
-    "branch": "claude/project-thread-t7ijzy",
-    "lastVerified": "Read-only run 52992842262 on the real archive: 348 documents on 12 day chains identical, 104 s one at a time against 24 s read ahead. Full local suite passes.",
+    "branch": "claude/project-thread-mms9no",
+    "lastVerified": "Read-only run 53019102854 on the real archive: 132 picks over 4 slates, 63.6%, status collecting. Full local suite passes. #1815 and the Dec 31 07:45 PT snapshot accepted.",
     "running": [],
-    "nextSafeStep": "Read the context-holds and qualification phase times in the first paper-grade run on merged code. Judge the Dec 31 07:45 PT snapshot. #1729 after the next NFL game.",
+    "nextSafeStep": "Read the first nhl-opening-line-rule.yml run on main. #1729 after the next NFL game.",
     "previous": {
-      "at": "2026-12-31T12:46:06Z",
-      "task": "Payout-adjusted hit rate for Underdog slices",
+      "at": "2026-12-31T15:24:49Z",
+      "task": "Read indexed archive documents ahead in the paper-grade report",
       "paths": [
-        "src/model-qualification.cjs",
-        "src/qualification-public-report.cjs",
-        "scripts/report-model-qualification.cjs",
-        "scripts/publish-paper-grade-performance.cjs",
-        "test/model-qualification.test.cjs",
-        "test/publish-paper-grade-performance.test.cjs",
+        "src/indexed-archive-documents.cjs",
+        "test/indexed-archive-documents.test.cjs",
+        "scripts/context-holds.cjs (readHolds only)",
+        "scripts/pregame-reforecast.cjs (readReforecasts only)",
+        "scripts/v5-pregame-rescore.cjs (readRescores only)",
+        ".github/workflows/paper-grade-performance.yml (test list and paths only)",
         "docs/development-reports/2026-12-31-claude-models.md"
       ],
-      "branch": "claude/project-thread-ksdqof",
-      "lastVerified": "Read-only run 52963338034 on the real archive: 112 qualified slices, 0 unpriced leans, public copy 6.14 MB. #1805 accepted.",
+      "branch": "claude/project-thread-t7ijzy",
+      "lastVerified": "Read-only run 52992842262 on the real archive: 348 documents on 12 day chains identical, 104 s one at a time against 24 s read ahead. Full local suite passes.",
       "running": [],
-      "nextSafeStep": "Read offeredPayout in the first qualification report on merged code. Then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present."
+      "nextSafeStep": "Read the context-holds and qualification phase times in the first paper-grade run on merged code. Judge the Dec 31 07:45 PT snapshot. #1729 after the next NFL game."
     }
   }
 }

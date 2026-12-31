@@ -9,6 +9,7 @@ const {offerSideEvidence,effectEvidence}=require("../src/v5-confidence-audit.cjs
 const fs=require("node:fs"),path=require("node:path"),{createHash}=require("node:crypto");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
+const {readIndexed}=require("../src/indexed-archive-documents.cjs");
 const PREFIX="morning/challenger-pregame-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const MODEL="v5_pregame",HORIZON=3*3600000,MIN_LEAD=15*60000;
 const keyOf=x=>JSON.stringify([x.platform,x.offerId,x.asOf]);
@@ -126,9 +127,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),horizon=
 }
 // Rescore documents as snapshot-shaped records for qualification (verified digest; readback clock from the index).
 async function readRescores(a,date){
- const out=[];for(let i=0;i<500;i++){const b=await a.read(PREFIX+"/"+date+"/v5-pregame-index/"+i+".json",{missingOk:true});if(!b)break;
-  const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),key:x.key,readbackAt:x.readbackAt});}
- return out;
+ return (await readIndexed(a,PREFIX+"/"+date+"/v5-pregame-index/")).map(({x,doc})=>({...doc,key:x.key,readbackAt:x.readbackAt}));
 }
 if(require.main===module)run(archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{
  console.error(JSON.stringify({status:"v5_pregame_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified",errorClass:e?.name??null}));process.exitCode=1;});

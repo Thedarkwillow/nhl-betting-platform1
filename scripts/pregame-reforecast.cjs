@@ -10,6 +10,7 @@
 const {createHash}=require("node:crypto");
 const {archiveFrom,immutable,rosterJoin}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
+const {readIndexed}=require("../src/indexed-archive-documents.cjs");
 const {frozenRows,latestSnapshots,statusFor,protectedWindow,windowException,freshness,goalieCheck}=require("./context-holds.cjs");
 const PREFIX="morning/pregame-reforecast-v1",dt=Date.parse,sha=b=>createHash("sha256").update(b).digest("hex");
 const norm=x=>String(x??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
@@ -89,8 +90,7 @@ async function run(a,{now=()=>Date.now(),identities,readSource=require("./underd
  return {status:"pregame_reforecast_frozen",date,...counts,frozenRows:final.length,readbackAt};
 }
 async function readReforecasts(a,date){
- const out=[];for(let i=0;i<500;i++){const b=await a.read(PREFIX+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b),d=await a.read(x.key,{missingOk:true});if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt??x.decidedAt});}
- return out;
+ return (await readIndexed(a,PREFIX+"/"+date+"/index/")).map(({x,doc})=>({...doc,readbackAt:x.readbackAt??x.decidedAt}));
 }
 module.exports={reforecast,changed,implied,run,readReforecasts};
 if(require.main===module)(async()=>{

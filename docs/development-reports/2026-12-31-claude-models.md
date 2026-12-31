@@ -201,3 +201,41 @@ dozens of slices looked at, so it is a lead to test on new games, not a result.
 
 - Qualification report at 11:56 UTC: 112 slices pass (110 on settled slates), 68 beat 50%, 0 calibrated.
 - Still open: the December 31 NBA freeze (shot-zone evidence and `trackingShotZoneCoverage`), and #1729 after the next NFL game.
+
+# 15:15 UTC run: faster archive reads in the grade report
+
+The paper-grade report job took 41 to 72 of its 90 minutes over its last 14 runs. If it reaches the limit, the sections at the end, which
+include qualification, are not published.
+
+## Change
+
+Context holds, pregame re-forecasts and near-game rescores are stored as one small index entry plus one document each, and were read one
+at a time. `src/indexed-archive-documents.cjs` requests eight ahead. Entries are still checked, parsed and returned in index order, with the
+same digest check and the same first error. Every caller of `readHolds`, `readReforecasts` and `readRescores` gets this.
+
+## Evidence
+
+Read-only run 52992842262 compared both readers on four real days per kind, alternating which went first:
+
+| Documents | Count | One at a time | Read ahead | Content |
+| --- | --- | --- | --- | --- |
+| Context holds | 121 | 45.0 s | 13.9 s | identical |
+| Re-forecasts | 88 | 21.6 s | 3.8 s | identical |
+| Rescores | 139 | 37.0 s | 6.1 s | identical |
+
+At the 1,299 documents of paper-grade run 52969270160 that is about five minutes less per report. This is an estimate until a run on
+merged code shows it.
+
+## Accepted
+
+- `offeredPayout`: published by run 52969270160 for 1,578 Underdog slices; 11 have no offered price.
+- Older NBA shot charts: the December 31 06:00 PT freeze has shot-zone evidence on 137 of 739 PrizePicks Standard rows.
+- `trackingShotZoneCoverage`: reported on the same freezes. 53 tracked games, 8 players with the needed 8 games, no offer attached yet.
+
+## State
+
+- Qualification report at 14:03 UTC: 112 slices pass (110 on settled slates), 68 beat 50%, 0 calibrated.
+- Backlog at 14:33 UTC: 16,620, all NFL games that have not started.
+- Handed to chatgpt: historical discovery downloads 13.4 GB per report and recovered 0 of 20,894 targets
+  (cm-20261231-historical-discovery-future-targets).
+- Still open: #1729 after the next NFL game, and the December 31 07:45 PT snapshot.

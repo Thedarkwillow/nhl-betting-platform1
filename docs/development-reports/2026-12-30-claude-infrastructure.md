@@ -36,3 +36,10 @@ Follow-up on the Dec 28 record delivery.
 - Dec 26 was `record_deferred_time_budget` (phase resolve_identities), so its stage is not printed yet.
 - There were no failed or timed-out runs among the 784 runs since 21:40Z. Neon stays locked until 2027-01-01T00:00Z.
 - Next: verify NFL readback in the Dec 31 capture slots.
+
+## Scheduled run 17:45 PT / 01:45Z
+
+- Record run 52875491157 (01:03Z) exited 1 on purpose: Dec 30 still has identity_unresolved picks (1 Goblin, 3 Standard, down from 53/46), and those games are not final yet. It still delivered its parts: Dec 29 Goblin has 37/85 left and Standard 2/50 (4 sent each, 0 failed).
+- Dec 26 `pendingDetail` is now printed. Goblin's pick is NFL fg_made Higher and Standard's is NFL receiving_targets Higher. Both are `final_missing` with stage `no_player_game_final`. All six overdue picks (Dec 26 ×2, Dec 28 Standard ×4) are NFL picks with no verified player-game final. I added the Dec 26 counts to handoff `ci-20261231-dec28-standard-nfl-no-final` for claude-models.
+- The other non-success runs since 00:40Z are cancellations replaced by newer runs. Neon stays locked until 2027-01-01T00:00Z.
+- Next: verify NFL readback in the Dec 31 capture slots.

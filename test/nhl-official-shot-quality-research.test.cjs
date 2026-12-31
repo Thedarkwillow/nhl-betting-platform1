@@ -64,7 +64,7 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  s.set(candidateKey,b(candidate));s.set(prefix+"/pbp-"+badDigest,Buffer.from("tampered"));
  await a.rejects(C.inspectCandidate(arc,games[0],day,clock()),/shot_candidate_source_digest/);
  s.set(prefix+"/pbp-"+badDigest,badRaw);
- a.deepEqual(await C.inspectCandidate(arc,games[0],"2026-12-18",clock()),{status:"candidate_missing"});
+ a.deepEqual(await C.inspectCandidate(arc,games[0],"2026-12-18",clock()),{status:"candidate_missing_pp_not_available_on_probe_day"});
  a.equal((await C.collect(arc,games,opts)).requests,0);
  pbp.plays[1].typeDescKey="shot-on-goal";
  // Same original invalid player gate; its event-specific reason is passed
@@ -215,4 +215,21 @@ test("goalie shot evidence needs exact opposing box identity and positive playin
  box.playerByGameStats.awayTeam.goalies=[{playerId:10,toi:"01:00"}];
  v=C.goalieView({...g,shots:[{...g.shots[0],goalieId:10}]},box);a.equal(v.goalieProof.counts.goalie_box_skater_conflict,1);
  a.deepEqual(g.shots.map(x=>x.goalieId),[21,11,21]);
+});
+
+test("missing shot source candidate separates upstream PP marker, day-clock and existing claim without a source",async()=>{
+ const C=require("../scripts/collect-nhl-shot-quality-context.cjs"),g={eventId:"2026020001",startAt:"2026-12-16T00:00:00Z"},day="2026-12-19",asOf="2026-12-19T10:00:00Z",digest="a".repeat(64);
+ const m=new Map(),calls=[],b=x=>Buffer.from(JSON.stringify(x)),arc={read:async k=>{calls.push(k);return m.get(k)??null;}},base="morning/nhl-official-shot-quality-v1/games/"+g.eventId+"/attempts/"+day,pp="morning/nhl-pp-workload-v1/games/"+g.eventId+"/receipt.json";
+ const inspect=()=>C.inspectCandidate(arc,g,day,asOf);
+ a.deepEqual(await inspect(),{status:"candidate_missing_pp_receipt_marker"});a.equal(calls.length,3);
+ const receipt={kind:"restricted_nhl_pp_workload_receipt_v1",digest,readbackAt:"2026-12-19T01:00:00Z"};
+ m.set(pp,b(receipt));a.deepEqual(await inspect(),{status:"candidate_missing_no_shot_claim"});
+ m.set(base+".json",b({ppDigest:digest,observedAt:"2026-12-19T02:00:00Z"}));
+ const before=new Map(m);a.deepEqual(await inspect(),{status:"candidate_missing_claim_no_source"});
+ a.deepEqual(m,before);
+ m.set(base+".json",b({ppDigest:"b".repeat(64),observedAt:"2026-12-19T02:00:00Z"}));await a.rejects(inspect(),/shot_candidate_missing_claim_binding/);
+ m.delete(base+".json");m.set(pp,b({...receipt,readbackAt:"2026-12-20T00:00:00Z"}));a.deepEqual(await inspect(),{status:"candidate_missing_pp_not_available_on_probe_day"});
+ m.set(pp,b({...receipt,readbackAt:"bad"}));await a.rejects(inspect(),/shot_candidate_missing_pp_marker/);
+ m.set(pp,b(receipt));m.set(base+".json",b({ppDigest:digest,observedAt:"2026-12-19T11:00:00Z"}));a.deepEqual(await inspect(),{status:"candidate_missing_claim_not_yet_available"});
+ m.delete(pp);await a.rejects(inspect(),/shot_candidate_missing_claim_binding/);
 });

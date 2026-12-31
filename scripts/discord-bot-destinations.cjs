@@ -532,8 +532,27 @@ async function deliver(a,env,cfg,items,client=fetch,{now=Date.now,botId=null,pro
   }
   if(blocked(now())||(it.expiresAt!==undefined&&!(it.expiresAt>now()))){if(incomplete)await retainNoPost(a,base,reservationBytes,"expired_or_protected_after_reservation",now());res.expired++;markResearch(it,"expired");continue;}
   if(!incomplete&&production&&!fullContextDelivery.allowed(it,now())){res.fullContextHeld=(res.fullContextHeld??0)+1;markResearch(it,"held");continue;}
-  const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}},incomplete?()=>incompleteDelivery.allowed(a,it,now(),{load:freshBoard.load,protectedWindow}):null);
-  if(r.stopped){if(incomplete&&r.attempted===0)await retainNoPost(a,base,reservationBytes,"admission_stopped_before_request",now());res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
+  // Recheck admission before every HTTP attempt, including a 429 retry: the protected window, strict item expiry,
+  // production full-context admission and (for incomplete research) the unchanged incompleteDelivery proof.
+  let stopReason=null;
+  const attemptAllowed=async()=>{
+   const t=now();
+   if(blocked(t)){stopReason="protected_window";return false;}
+   if(it.expiresAt!==undefined&&!(it.expiresAt>t)){stopReason="expired";return false;}
+   if(incomplete){if(!await incompleteDelivery.allowed(a,it,t,{load:freshBoard.load,protectedWindow})){stopReason="incomplete_context";return false;}return true;}
+   if(production&&!fullContextDelivery.allowed(it,t)){stopReason="full_context";return false;}
+   return true;
+  };
+  const r=await api(client,token,"POST","/channels/"+channel+"/messages",{content:it.content,nonce:hash(base).slice(0,24),enforce_nonce:true,allowed_mentions:{parse:[]}},attemptAllowed);
+  if(r.stopped){
+   // A stopped retry after reservation leaves the reservation in place without a receipt; the existing bounded
+   // recovery (nonce + exact message match) settles it later, so nothing is replayed or duplicated here.
+   if(r.attempted>0){const s=res.retryStopped??(res.retryStopped={});s[stopReason]=(s[stopReason]??0)+1;}
+   if(incomplete){if(r.attempted===0)await retainNoPost(a,base,reservationBytes,"admission_stopped_before_request",now());res.incompleteContextHeld=(res.incompleteContextHeld??0)+1;markResearch(it,"held");continue;}
+   if(stopReason==="protected_window"){res.protectedWindow=true;break;}
+   if(stopReason==="expired"){res.expired++;markResearch(it,"expired");continue;}
+   res.fullContextHeld=(res.fullContextHeld??0)+1;markResearch(it,"held");continue;
+  }
   const j=r.status===200||r.status===201?await r.json():null;
   if(!j||!snow(j.id)||j.channel_id!==channel||(botId&&j.author?.id!==botId)||j.content!==it.content){res.failed++;markResearch(it,"failed");break;}
   const deliveredAt=Date.parse(j.timestamp);

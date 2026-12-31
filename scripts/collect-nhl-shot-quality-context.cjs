@@ -97,7 +97,28 @@ async function read(a,games,asOf){
 async function inspectCandidate(a,game,day,asOf){
  if(typeof game?.eventId!=="string"||!/^\d{4}02\d{4}$/.test(game.eventId)||!Number.isFinite(dt(game.startAt))||typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dt(asOf)))throw Error("shot_candidate_scope");
  const k=root+game.eventId,p=pp+game.eventId,ck=k+"/attempts/"+day;
- const rb=await a.read(ck+"-source.json",{missingOk:true});if(!rb)return {status:"candidate_missing"};
+ const rb=await a.read(ck+"-source.json",{missingOk:true});
+ if(!rb){
+  // Missing candidate bytes do not explain whether upstream PP evidence
+  // was available or whether this UTC day's source attempt was claimed.
+  // Inspect only two existing markers, never promote either to a receipt,
+  // never infer a source request occurred or repeat one.
+  const [claim,pr]=await Promise.all([a.read(ck+".json",{missingOk:true}),a.read(p+"/receipt.json",{missingOk:true})]);
+  if(!pr){
+   if(claim)throw Error("shot_candidate_missing_claim_binding");
+   return {status:"candidate_missing_pp_receipt_marker"};
+  }
+  const q=JSON.parse(pr),readback=dt(q?.readbackAt),dayStart=dt(day+"T00:00:00Z"),cutoff=Math.min(dt(asOf),dayStart+86400000);
+  if(q?.kind!=="restricted_nhl_pp_workload_receipt_v1"||typeof q.digest!=="string"||!hash(q.digest)||!(dt(game.startAt)<readback))throw Error("shot_candidate_missing_pp_marker");
+  if(claim){
+   const c=JSON.parse(claim),observed=dt(c?.observedAt);
+   if(c?.ppDigest!==q.digest||!(readback<=observed&&dayStart<=observed&&observed<dayStart+86400000))throw Error("shot_candidate_missing_claim_binding");
+   if(observed>dt(asOf))return {status:"candidate_missing_claim_not_yet_available"};
+   return {status:"candidate_missing_claim_no_source"};
+  }
+  if(readback>cutoff||readback===dayStart+86400000)return {status:"candidate_missing_pp_not_available_on_probe_day"};
+  return {status:"candidate_missing_no_shot_claim"};
+ }
  const r=JSON.parse(rb);
  if(r.kind!=="restricted_nhl_shot_source_candidate_v1"||r.verifiedShotPacket!==false||r.eventId!==game.eventId||!sameInstant(r.startAt,game.startAt)||r.claimDay!==day||![r.ppDigest,r.boxDigest,r.pbpDigest].every(x=>typeof x==="string"&&hash(x))||!(dt(r.startAt)<dt(r.observedAt)&&dt(r.observedAt)<=dt(r.readbackAt)))throw Error("shot_candidate_contract");
  if(dt(r.readbackAt)>dt(asOf))return {status:"not_yet_available"};

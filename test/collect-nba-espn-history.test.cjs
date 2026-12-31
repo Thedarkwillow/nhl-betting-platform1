@@ -344,3 +344,24 @@ test("shot diagnostics partition accepted and skipped plays without changing cha
  a.equal(d.surplusAttemptPlayerCharts,1);a.equal(d.surplusChartsWithLateLongMissedThree,1);a.equal(d.lateLongMissedThreeOnSurplusCharts,2);
  a.ok(!JSON.stringify(d).includes("new-miss"));a.ok(!JSON.stringify(d).includes("1000"));
 });
+
+
+test("bounded rejected minute source sample is rehashed and replayed without repeating provider requests",async()=>{
+ const p=setupMinuteAttempt(file),x=await p.run();
+ a.equal(x.archived,0);a.equal(x.minuteSourceProof.retained,1);a.equal(x.minuteSourceProof.replayed,1);
+ const sample=[...p.saved.keys()].filter(k=>k.includes("/minute-source-proof/"));
+ a.equal(sample.length,1);a.equal(x.requests,2);
+ const y=await p.run();a.equal(y.requests,0);a.equal(y.archived,0);a.equal(y.minuteSourceProof.replayed,1);
+ const q=JSON.parse(p.saved.get(sample[0]));q.rawBase64=Buffer.from("{}").toString("base64");
+ p.saved.set(sample[0],Buffer.from(JSON.stringify(q)));
+ const z=await p.run();a.equal(z.requests,0);a.equal(z.archived,0);a.equal(z.minuteSourceProof.invalid,1);
+});
+
+test("changed target cannot overwrite the day's one restricted minute sample",async()=>{
+ const p=setupMinuteAttempt(file);await p.run();
+ const k=[...p.saved.keys()].find(k=>k.includes("/minute-source-proof/")),original=Buffer.from(p.saved.get(k));
+ p.doc.revision="corrected";const y=await p.run();
+ a.equal(y.requests,2);a.equal(y.archived,0);a.equal(y.minuteSourceProof.retained,0);a.deepEqual(p.saved.get(k),original);
+ p.tomorrow();const z=await p.run();a.equal(z.minuteSourceProof.retained,1);
+ a.equal([...p.saved.keys()].filter(x=>x.includes("/minute-source-proof/")).length,2);
+});

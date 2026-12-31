@@ -242,10 +242,48 @@ function reconcileGame(summary,target){
 }
 
 async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>new Date(),maxRequests=200,minGap=1500}={}){
- const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,chartCompleteness:{complete_box_reconciled:0,incomplete_box_reconciliation:0,unverified_coordinate_frame:0},chartRejectDetails:{},shotPlayDiagnostics:{},explicitFoulDrawGames:0,completeFoulDrawGames:0,explicitFoulDrawEvents:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
+ const report={kind:"nba_espn_history_run_v1",requests:0,stopped:null,targets:0,alreadyDone:0,archived:0,quarantined:{},noEspnEvent:0,minuteAttemptsHeld:0,minuteAttemptUnverified:0,minuteRejectDetails:{},minuteHeldDetails:{},minuteSourceProof:{retained:0,replayed:0,invalid:0,oversize:0,readFailed:0},reconcileAttemptsHeld:0,reconcileAttemptUnverified:0,reconcileRejectDetails:{},reconcileHeldDetails:{},scoreboardRejects:{},scoreboardClockAttemptsHeld:0,scoreboardClockAttemptUnverified:0,byMonth:{},zonesVerified:0,chartCompleteness:{complete_box_reconciled:0,incomplete_box_reconciliation:0,unverified_coordinate_frame:0},chartRejectDetails:{},shotPlayDiagnostics:{},explicitFoulDrawGames:0,completeFoulDrawGames:0,explicitFoulDrawEvents:0,absencesRecorded:0,paidRequests:0,bdlRequests:0};
  const get=async url=>{if(report.requests>=maxRequests){report.stopped="request_cap";return null;}if(report.requests)await pause(minGap);report.requests++;
   const r=await client(url,{headers:{Accept:"application/json","User-Agent":"nhl-betting-platform1-research/1.0"},signal:AbortSignal.timeout(30000)});
   if([401,403,429].includes(r.status)){report.stopped="http_"+r.status;return null;}if(r.status!==200)return {status:r.status};const b=Buffer.from(await r.arrayBuffer());return {status:200,bytes:b};};
+ // At most one restricted rejected source sample per UTC day. Preserve the
+ // exact original bytes so a later diagnosis can replay without a provider
+ // request. This is deliberately not a normalized game or absence proof.
+ const sampleCap=2*1024*1024,sampleCache=new Map(),sampleKey=day=>BASE+"/minute-source-proof/"+day+"/sample.json";
+ const sampleRead=async(day,refresh=false)=>{
+  if(!refresh&&sampleCache.has(day))return sampleCache.get(day);
+  let value=null;
+  try{
+   const b=await a.read(sampleKey(day),{missingOk:true});
+   if(b){if(b.length>Math.ceil(sampleCap/3)*4+4096)throw Error("sample_oversize");
+    value=JSON.parse(b.toString());if(!value||value.kind!=="nba_espn_minute_source_proof_v1"||typeof value.gameId!=="string"||!value.gameId||!/^[a-f0-9]{64}$/.test(value.targetSha256))throw Error("sample_shape");
+   }
+  }catch{report.minuteSourceProof.readFailed++;value=false;}
+  sampleCache.set(day,value);return value;
+ };
+ const replay=(sample,t,q)=>{
+  if(!sample||sample.gameId!==t.gameId||sample.targetSha256!==q.targetSha256)return false;
+  try{
+   if(sample.startAt!==q.startAt||sample.espnEventId!==q.espnEventId||sample.at!==q.at||sample.minuteReason!==q.minuteReason||sample.responseSha256!==q.responseSha256||typeof sample.rawBase64!=="string")throw Error("sample_binding");
+   const raw=Buffer.from(sample.rawBase64,"base64");
+   if(raw.length<1||raw.length>sampleCap||raw.toString("base64")!==sample.rawBase64||sha(raw)!==q.responseSha256)throw Error("sample_digest");
+   const summary=JSON.parse(raw.toString());if(!exactSummary(summary,t,q.espnEventId))throw Error("sample_event");
+   let rejected=false;try{reconcileGame(summary,t);}catch(e){rejected=e.message==="espn_box_values_minutes"&&e.minuteReason===q.minuteReason;}
+   if(!rejected)throw Error("sample_rejection");
+   report.minuteSourceProof.replayed++;return true;
+  }catch{report.minuteSourceProof.invalid++;return false;}
+ };
+ const retain=async(day,t,q,raw)=>{
+  if(q.minuteReason!=="text_invalid")return;
+  if(raw.length>sampleCap){report.minuteSourceProof.oversize++;return;}
+  const prior=await sampleRead(day);
+  if(prior!==null){replay(prior,t,q);return;}
+  const packet={...q,kind:"nba_espn_minute_source_proof_v1",rawBase64:raw.toString("base64")};
+  try{await a.putIfAbsent(sampleKey(day),Buffer.from(JSON.stringify(packet)+"\n"));}
+  catch{report.minuteSourceProof.readFailed++;return;}
+  const actual=await sampleRead(day,true);
+  if(replay(actual,t,q))report.minuteSourceProof.retained++;
+ };
  const list=targets(root);report.targets=list.length;const boards=new Map();
  for(const t of list){
   if(report.stopped)break;
@@ -259,7 +297,7 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
   const held=await a.read(holdKey,{missingOk:true});
   if(held){
    let q;try{q=JSON.parse(held.toString());}catch{}
-   if(q?.kind==="nba_espn_minute_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&/^\d+$/.test(q.espnEventId)&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&q.reason==="espn_box_values_minutes"&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime()){report.minuteAttemptsHeld++;addMinute(report.minuteHeldDetails,minuteReasons.has(q.minuteReason)?q.minuteReason:"legacy_or_unverified_detail");}
+   if(q?.kind==="nba_espn_minute_attempt_v1"&&q.gameId===t.gameId&&Date.parse(q.startAt)===Date.parse(t.startAt)&&q.targetSha256===targetSha256&&/^\d+$/.test(q.espnEventId)&&/^[a-f0-9]{64}$/.test(q.responseSha256)&&q.reason==="espn_box_values_minutes"&&typeof q.at==="string"&&Number.isFinite(Date.parse(q.at))&&q.at.slice(0,10)===day&&Date.parse(q.at)<=started.getTime()){report.minuteAttemptsHeld++;addMinute(report.minuteHeldDetails,minuteReasons.has(q.minuteReason)?q.minuteReason:"legacy_or_unverified_detail");if(q.minuteReason==="text_invalid")replay(await sampleRead(day),t,q);}
    else report.minuteAttemptUnverified++;
    continue;
   }
@@ -309,7 +347,12 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
    if(k==="espn_box_values_minutes"){
     const detail=minuteReasons.has(e.minuteReason)?e.minuteReason:"unclassified";addMinute(report.minuteRejectDetails,detail);
     const at=now().toISOString();
-    if(at.slice(0,10)===day)await a.putIfAbsent(holdKey,Buffer.from(JSON.stringify({kind:"nba_espn_minute_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,minuteReason:detail,responseSha256:sha(s.bytes),at})+"\n"));
+    if(at.slice(0,10)===day){
+     const q={kind:"nba_espn_minute_attempt_v1",gameId:t.gameId,startAt:t.startAt,targetSha256,espnEventId:String(ev.id),reason:k,minuteReason:detail,responseSha256:sha(s.bytes),at},b=Buffer.from(JSON.stringify(q)+"\n");
+     await a.putIfAbsent(holdKey,b);
+     // A sample is linked only to the byte-identical retained rejection.
+     if(detail==="text_invalid"){try{const got=await a.read(holdKey,{missingOk:true});if(Buffer.isBuffer(got)&&got.equals(b))await retain(day,t,q,s.bytes);}catch{report.minuteSourceProof.readFailed++;}}
+    }
    }
    if(reconcileCodes.has(k)){
     const detail=reconcileReasons.has(e.reconcileReason)?e.reconcileReason:"unclassified";addMinute(report.reconcileRejectDetails,detail);
@@ -331,4 +374,5 @@ async function collect(a,{root=path.join(__dirname,".."),client=fetch,pause=ms=>
 if(require.main===module)collect(archiveFrom(process.env)).then(r=>{console.log(JSON.stringify(r));if(r.stopped&&r.stopped!=="request_cap")process.exitCode=1;})
  .catch(e=>{console.error(JSON.stringify({status:"nba_espn_history_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
 module.exports={reconcileGame,chartCompleteness,targets,collect,zoneOf,etDate,canon,BASE,exactCompetition,exactScoreboardEvent,exactSummary};
+
 

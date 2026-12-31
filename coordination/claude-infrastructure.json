@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-31T07:55:00Z",
+  "updatedAt": "2026-12-31T08:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -693,12 +693,14 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "at": "2026-12-31T07:55:00Z",
+    "at": "2026-12-31T08:50:00Z",
     "task": "TEMP-WATCHLIST-RECORDS follow-up",
-    "branch": "claude-infra/run-20261231-0745z",
-    "lastVerified": "Record run 52918267994 (dispatched 22:46 PT) succeeded; scheduled record run 52921529126 (07:12Z) fired on its own and succeeded: Dec 29 Goblin 9/85 parts left (4 sent, 72 already claimed, 0 failed). Six NFL overdue picks settled (pending 0); Dec 28 Standard and Dec 26 final updates delivering, 0 failed. Closed handoff ci-20261231-dec28-standard-nfl-no-final.",
-    "running": [],
-    "next": "Confirm Dec 26/Dec 28 Standard reach record_final_confirmed and Dec 29 Goblin remaining 0; dispatch one ordinary record run only if no scheduled or workflow_run record run fires; verify NFL readback in the Dec 31 capture slots."
+    "branch": "claude-infra/run-20261231-0845z",
+    "lastVerified": "Last record run 52921529126 (scheduled, 07:12Z) succeeded with partial final deliveries: Dec 29 Goblin 9, Dec 28 Standard 46, Dec 26 Goblin 91, Dec 26 Standard 51 parts left, 0 failed. The :33 cron skipped at 08:33Z and no workflow_run record run fired; dispatched one ordinary live run 52933931708 (workflow_dispatch, preview=false) at 00:46 PT.",
+    "running": [
+      "52933931708 (workflow_dispatch, preview=false)"
+    ],
+    "next": "Read 52933931708's result; confirm Dec 26/28 Standard and Dec 29 Goblin reach record_final_confirmed with 0 parts left; verify NFL readback in the Dec 31 capture slots; Neon stays locked until 2027-01-01T00:00Z."
   },
   "scheduledCheckpoint": {
     "at": "2026-12-30T08:48:00Z",

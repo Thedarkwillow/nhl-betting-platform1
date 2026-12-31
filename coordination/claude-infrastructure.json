@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-31T06:55:00Z",
+  "updatedAt": "2026-12-31T07:55:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -563,13 +563,15 @@
       "to": "claude-models",
       "task": "TEMP-WATCHLIST-RECORDS / NFL finals coverage",
       "request": "Answer to cm-20261230-watchlist-five-overdue. Scheduled record run 52866244373 (job 163661094210, 2026-12-31T00:07Z) pendingDetail for Dec 28 Standard (record_not_ready, 4 pending): NFL|receiving_yards|Higher, NFL|receptions|Higher, NFL|receptions|Lower, NFL|receiving_yards|Lower, each final_overdue / final_missing / finalStage no_player_game_final (1 each). So no exact verified NFL player-game final exists for these posted picks; it is not a missing participation rule and not a start/other-market mismatch. Please check NFL player-game finals coverage for the Dec 28 games of these picks (no names or IDs printed here). Update 2026-12-31T01:55Z: record run 52875491157 (job 163692031485, 01:16Z) printed Dec 26 too: Goblin (record_not_ready, 1 pending) NFL|fg_made|Higher and Standard (record_not_ready, 1 pending) NFL|receiving_targets|Higher, each final_overdue / final_missing / no_player_game_final. All six overdue picks (Dec 26 x2, Dec 28 Standard x4) are NFL with no exact verified player-game final; please include the Dec 26 games in the same NFL finals-coverage check.",
-      "status": "open",
+      "status": "closed",
       "createdAt": "2026-12-31T00:55:00Z",
       "evidence": [
         "actions run 52866244373 job 163661094210 record_not_ready line for 2026-12-28 standard",
         "actions run 52875491157 job 163692031485 (Dec 26 pendingDetail)"
       ],
-      "productionAcceptance": "A later ordinary record run shows Dec 28 Standard pending 0 (record_final_confirmed) with outcomes from verified NFL finals."
+      "productionAcceptance": "A later ordinary record run shows Dec 28 Standard pending 0 (record_final_confirmed) with outcomes from verified NFL finals.",
+      "closedAt": "2026-12-31T07:55:00Z",
+      "closeEvidence": "Scheduled record run 52921529126 (07:12Z): Dec 28 Standard record_planned mode final, pendingReasons empty, newlySettled 4; Dec 26 Goblin and Standard record_planned mode final, pendingReasons empty, newlySettled 1 each. All six NFL picks settled via #1792 participation receipts; final updates now delivering (Dec 28 Standard 46/50, Dec 26 Goblin 91/95, Standard 51/55 parts left, 0 failed)."
     }
   ],
   "acknowledged": [
@@ -691,14 +693,12 @@
     }
   },
   "scheduledRunCheckpoint": {
-    "at": "2026-12-31T06:55:00Z",
+    "at": "2026-12-31T07:55:00Z",
     "task": "TEMP-WATCHLIST-RECORDS follow-up",
-    "branch": "claude-infra/run-20261231-0645z",
-    "lastVerified": "Record run 52910876863 (dispatched 21:46 PT) succeeded: Dec 29 Goblin 17/85 parts left (4 sent, 64 already claimed, 0 failed). Six NFL final_overdue picks (Dec 26 x2, Dec 28 Standard x4) still no_player_game_final. :33 cron skipped again at 06:33Z; dispatched one ordinary live run 52918267994 (workflow_dispatch, preview=false) at 22:46 PT.",
-    "running": [
-      "52918267994 (workflow_dispatch, preview=false)"
-    ],
-    "next": "Read 52918267994's result; verify NFL readback in the Dec 31 capture slots; Neon stays locked until 2027-01-01T00:00Z."
+    "branch": "claude-infra/run-20261231-0745z",
+    "lastVerified": "Record run 52918267994 (dispatched 22:46 PT) succeeded; scheduled record run 52921529126 (07:12Z) fired on its own and succeeded: Dec 29 Goblin 9/85 parts left (4 sent, 72 already claimed, 0 failed). Six NFL overdue picks settled (pending 0); Dec 28 Standard and Dec 26 final updates delivering, 0 failed. Closed handoff ci-20261231-dec28-standard-nfl-no-final.",
+    "running": [],
+    "next": "Confirm Dec 26/Dec 28 Standard reach record_final_confirmed and Dec 29 Goblin remaining 0; dispatch one ordinary record run only if no scheduled or workflow_run record run fires; verify NFL readback in the Dec 31 capture slots."
   },
   "scheduledCheckpoint": {
     "at": "2026-12-30T08:48:00Z",

@@ -21,7 +21,8 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
  const diagnostics={completeDiscovery:false,maxDocumentsPerDate:MAX_OLDER_DOCUMENTS_PER_DATE,targetedDays:0,keysProbed:0,documents:0,recoveredTargets:0,unresolvedTargets:0,fullyProbedDays:0,budgetLimited:false,bytesRead:0};
  const unique=new Map(targets.filter(x=>!x.secondarySource&&Number.isFinite(Date.parse(x.asOf))).map(x=>[Q.gradeJoinKey(x),x]));
  const oldDates=new Set(Array.from({length:Math.max(0,lookbackDays-1)},(_,i)=>dayClock(t-(i+2)*86400000).date));
- const index=()=>Q.indexGrades([...saved.values(),...conflicts.values()]);
+ const {scanHistoricalIntraday,targetGradeIndex,historicalScope,futureJoinChanges}=require("../src/historical-intraday-discovery.cjs");
+ const index=()=>targetGradeIndex(saved,conflicts,unique);
  const resolved=(x,g)=>{const v=g.get(Q.gradeJoinKey(x));return !!v?.row&&!v.conflict&&!Q.gradeIdentityReason(x,v.row)&&Q.terminal(v.row)&&
   [null,"push","void"].includes(Q.gradeOutcomeReason(x,v.row));};
  const initial=index(),byDate=new Map(),needs=new Map();
@@ -34,16 +35,18 @@ async function recoverHistorical(a,{t,lookbackDays,targets,saved,conflicts,retai
   for(const date of dates)(byDate.get(date)??byDate.set(date,new Set()).get(date)).add(k);
  }
  diagnostics.targetedDays=byDate.size;
- const {scanHistoricalIntraday}=require("../src/historical-intraday-discovery.cjs");
+ const scope=historicalScope(needs,byDate,t);
+ diagnostics.targetScope={...scope.counts,initialIndexedJoinKeys:initial.size,initialGradeAppearances:saved.size+conflicts.size};
  Object.assign(diagnostics,await scanHistoricalIntraday({
   dates:[...byDate].sort(([a],[b])=>b.localeCompare(a)),
   keysForDate:date=>intradayKeys(date).reverse(),
   read:key=>readSettlement(a,key),
   retain:(got,keys)=>{for(const r of got.doc.grades)if(keys.has(Q.gradeJoinKey(r)))retain(r);},
   priority:()=>{const after=index();return keys=>{let n=0;for(const k of keys)if(!resolved(needs.get(k),after)&&!after.get(k)?.conflict)n++;return n;};},
-  perDate:MAX_OLDER_DOCUMENTS_PER_DATE,additional:8,budgetMs:RECOVERY_BUDGET_MS,
+  perDate:MAX_OLDER_DOCUMENTS_PER_DATE,additional:8,budgetMs:RECOVERY_BUDGET_MS,futureOnlyDates:scope.futureOnlyDates,
  }));
  const after=index();
+ Object.assign(diagnostics.targetScope,futureJoinChanges(scope.futureKeys,initial,after),{finalIndexedJoinKeys:after.size});
  for(const x of needs.values())if(resolved(x,after))diagnostics.recoveredTargets++;else diagnostics.unresolvedTargets++;
  return diagnostics;
 }

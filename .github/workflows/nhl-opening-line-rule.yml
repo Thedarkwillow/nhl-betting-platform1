@@ -3,8 +3,6 @@ name: NHL opening-line rule check
 # input). Reads the restricted early-line archive and committed finals. Writes nothing; logs counts and rates only.
 on:
   workflow_dispatch: {}
-  push:
-    branches: [claude/project-thread-mms9no]
   schedule:
     - cron: '50 20 * * 1'
 permissions:
@@ -14,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   evaluate:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/project-thread-mms9no'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

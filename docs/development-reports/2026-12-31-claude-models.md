@@ -47,3 +47,42 @@ whether accuracy improved.
 
 - #1775 accepted (run 52844743494) and its claim released.
 - Backlog at 23:39 UTC: 28,206 pending, all future games. Qualification report at 23:04 UTC: 110 slices pass, 66 beat 50%, 0 calibrated.
+
+---
+
+# 03:15 UTC run: posted watchlist picks without a forecast
+
+Handoff ci-20261231-dec28-standard-nfl-no-final: six posted NFL picks (two from Dec 26, four from Dec 28) stayed overdue, so those daily
+records could not close.
+
+## Cause
+
+The finals of these games are archived. The players have no stat line in them, which needs a participation receipt (did not play, or a
+verified zero). `scripts/resolve-pending-participation.cjs` wrote receipts only for frozen forecasts:
+
+| Picks | Player | Why no receipt |
+| --- | --- | --- |
+| Dec 26 receiving targets | played, no targets | forecasts and receipts exist for yards and receptions, not for targets |
+| Dec 26 field goals made | not on the game-day roster, no snap | no forecast for the player |
+| Dec 28 receptions and receiving yards, both sides | played, no catch | no forecast for the player |
+
+## Change
+
+The resolver now also examines picks that were posted with an exact player and game, once their final is overdue and no final or receipt
+covers them. They pass the same evidence checks as forecasts. Their receipts use the slot `watchlist`, which no forecast has, so they cannot
+settle a forecast. If the posts cannot be read, forecasts are still resolved.
+
+## Evidence
+
+Read-only replay on the real archive, writes kept in memory (run 52894283806): 4 player markets examined, 4 resolved (3 verified zeros, 1
+void). With them, all 591 Dec 26 and 344 Dec 28 NFL picks settle, 0 pending. The step took 296 seconds against 132 in the last production run;
+the merged version also skips the current day, which was not timed.
+
+## Also accepted
+
+- #1748: refresh run 52876589448 waited for run 52876295270 and then published.
+- #1784, first half: 7 of 7 proofs written (run 52871261647). The Dec 31 NBA freeze is still to be checked.
+
+## State
+
+Backlog at 01:45 UTC: 27,592 pending, all future games. Qualification report at 02:15 UTC: 110 slices pass, 66 beat 50%, 0 calibrated.

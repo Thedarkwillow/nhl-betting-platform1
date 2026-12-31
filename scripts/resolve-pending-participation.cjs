@@ -50,7 +50,8 @@ async function readParticipation(a,t,lookbackDays){
 const WATCHLIST="watchlist";
 async function postedRows(a,t,lookbackDays,history){
  const W=require("./goblin-watchlist-record.cjs"),out=new Map();let receipts=null;
- for(const date of W.openDates(t)){
+ // Today's picks are left for tomorrow: reading a date takes up to 40 seconds and few of them can be overdue yet.
+ for(const date of W.openDates(t).slice(0,-1)){
   const states=await Promise.all(["goblin","standard"].map(tier=>W.readState(a,date,tier)));
   if(states.every(s=>s.final&&!s.open))continue;
   const picks=(await W.readPosts(a,date)).filter(p=>["NBA","NHL","NFL"].includes(p.sport)&&p.candidateId&&p.playerId!=null&&p.eventId!=null&&p.market&&Number.isFinite(p.line)&&Date.parse(p.gameStartAt)<=t);

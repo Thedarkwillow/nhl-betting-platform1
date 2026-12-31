@@ -206,7 +206,7 @@ test("archived official availability distinguishes no timely packet, exact adver
  await arc.putIfAbsent(k+"receipt.json",Buffer.from(JSON.stringify({kind:"nfl_official_availability_archive_receipt_v1",sha256:hash,readbackAt:at})));
  c=await attach(arc,board,[{...row},{...row,playerId:"nonmatching"}],[],hist);
  a.equal(c.withheld,1);
- a.deepEqual(c.officialAvailability,{read:"verified_packets",packets:1,lookups:2,dispositions:{exact_adverse_status:1,no_exact_status:1}});
+ a.deepEqual(c.officialAvailability,{read:"verified_packets",packets:1,lookups:2,dispositions:{exact_adverse_status:1,no_exact_status:1},unmatchedNfl:{player_not_in_report:1}});
  const read=arc.read;
  arc.read=async key=>key===k+hash+".json"?Buffer.from("tampered"):read(key);
  c=await attach(arc,board,[{...row}],[],hist);
@@ -229,4 +229,26 @@ test("NHL preview diagnostics distinguish projections, exact adverse, event-only
  a.deepEqual(c.officialAvailability,{read:"verified_packets",packets:1,lookups:5,dispositions:{projected_role_only:1,exact_adverse_status:1,event_only_no_player_status:1,no_exact_status:1,lookup_unverified:1}});
  a.equal(c.missing.positive_pregame_participation,4);
  a.ok(!JSON.stringify(c.officialAvailability).includes("private_detail"));
+});
+
+test("verified NFL receipt but no exact status exposes the first failed event, clock, team, player, status or publication stage",async()=>{
+ const arc=memoryArchive(),row={...base,tier:"standard",offerId:"good"};
+ const differently=(offerId,patch={})=>({...row,offerId,eventId:offerId,...patch});
+ const offers=[row,...["event_absent","clock","team","player","status","publication","conflict"].map(k=>differently(k))];
+ const status=(o,patch={})=>({eventId:o.eventId,playerId:o.playerId,team:o.team,startAt:o.startAt,status:"out",reportedAt:at,...patch});
+ const rows=[status(offers[0]),status(offers[2],{startAt:"2026-12-06T18:01:00Z"}),
+  status(offers[3],{team:"TEN"}),status(offers[4],{playerId:"other"}),status(offers[5],{status:"available"}),
+  status(offers[6],{reportedAt:"2026-12-05T17:01:00Z"}),status(offers[7]),status(offers[7],{status:"doubtful"})];
+ const raw=Buffer.from(JSON.stringify({kind:"restricted_nfl_official_pregame_status_v1",missingIsActive:false,lineupsConfirmed:false,
+  sources:[{url:"https://www.nfl.com/news/nfl-week-13-injury-report-2026-season",sha256:digest,capturedAt:at}],rows}));
+ const hash=require("node:crypto").createHash("sha256").update(raw).digest("hex"),k="morning/nfl-official-availability-v1/"+board.date+"/5/";
+ await arc.putIfAbsent(k+hash+".json",raw);
+ await arc.putIfAbsent(k+"receipt.json",Buffer.from(JSON.stringify({kind:"nfl_official_availability_archive_receipt_v1",sha256:hash,readbackAt:at})));
+ const c=await attach(arc,board,offers,[],hist);
+ a.equal(c.withheld,1);
+ a.deepEqual(c.officialAvailability.dispositions,{exact_adverse_status:1,no_exact_status:7});
+ a.deepEqual(c.officialAvailability.unmatchedNfl,{event_not_in_report:1,event_clock_unmatched:1,team_not_in_report:1,player_not_in_report:1,adverse_status_not_in_report:1,report_clock_unverified:1,eligible_status_unresolved:1});
+ a.equal(c.missing.positive_pregame_participation,7);
+ a.ok(offers.every(o=>o.archivedContextShadow?.availability?.positiveParticipationVerified!==true));
+ a.ok(!JSON.stringify(c.officialAvailability).includes("event_absent"));
 });

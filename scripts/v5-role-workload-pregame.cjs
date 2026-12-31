@@ -156,8 +156,8 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  try{priorProfiles=await require("./v5-prior-profile-evidence.cjs").capture(a,profileParents,events,at,{clock,protectedWindow:S.protectedWindow,immutable});}
  catch(e){priorProfiles={status:"prior_profile_evidence_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified",paidRequests:0};}
  const {readStatuses,statusLookup}=require("./morning-prop-evidence-audit.cjs"),preview=require("./collect-independent-nhl-preview.cjs");
- const {history}=require("./morning-paper-research.cjs"),{readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
- const P=require("./lineup-position-history.cjs"),summary={},output=[],year=Number(date.slice(0,4));
+ const {history}=require("./morning-paper-research.cjs"),{readRoleHistory}=require("../src/nfl-lineup-role-source.cjs");
+ const P=require("./lineup-position-history.cjs"),summary={},output=[];
  // The grading collector reads the exact existing index and recognizes
  // independent v5_* labels as development-only; matched control uses same rows.
  const seen=new Set(previous.filter(d=>d.kind==="restricted_role_workload_v5_rescore_v1").flatMap(d=>(d.rows??[]).filter(r=>dt(d.readbackAt)<dt(r.startAt)-15*MIN).map(key)));
@@ -187,7 +187,7 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
    try{count.nbaExpectedStarterCoverage=expectedStarterCoverage({board,parents:pp,events,history:hist,inputs,claimsFor:o=>claims.get(key(o))??[],now:clock()});}
    catch{count.nbaExpectedStarterCoverage={status:"projection_research_unavailable",researchOnly:true,approved:false};}
   }
-  const nflDocs=sport==="NFL"&&count.sourceClaims?readDocs(root,[year-1,year],{notAfter:at,allowMissing:true}):[];
+  const nflDocs=sport==="NFL"&&count.sourceClaims?readRoleHistory(root,at):[];
   const ix=M.index(hist,at,sport,{...inputs,nflDocs,qbRows:roleEvidence.history?.doc.rows??[]});
   for(const p of pp){
    if(!(dt(p.offer.startAt)>clock()+15*MIN)){roleDisposition(count.roleDispositions,null,null);continue;}

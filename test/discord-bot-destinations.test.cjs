@@ -476,3 +476,46 @@ test("admission stop distinguishes no HTTP attempt from a stopped retry",async()
  let v=await D.api(c,"fixture","POST","/fixture",{},async()=>false);a.equal(v.stopped,true);a.equal(v.attempted,0);a.equal(requests,0);
  let check=0;v=await D.api(c,"fixture","POST","/fixture",{},async()=>check++===0);a.equal(v.stopped,true);a.equal(v.attempted,1);a.equal(requests,1);
 });
+
+test("every POST attempt rechecks protection, expiry and admission after a 429 (ordinary items)",async()=>{
+ const base=Date.parse("2026-12-10T20:00:00Z"),c=D.config({ELITE_STRIKERS_DISCORD:JSON.stringify(cfg),ELITE_STRIKERS_ENABLED:"1"});
+ const run=async(after429)=>{
+  const store=new Map(),arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};
+  let clock=base,posts=0;
+  const client=async(u,o)=>{posts++;if(posts===1){clock=after429;return {status:429,json:async()=>({retry_after:.001})};}
+   return {status:200,ok:true,json:async()=>({id:"999999999999999999",channel_id:u.split("/channels/")[1].split("/")[0],content:JSON.parse(o.body).content})};};
+  const items=[{id:"e".repeat(64),dest:"newProps",content:"retry fixture",expiresAt:base+60000}];
+  const r=await D.deliver(arch,{DISCORD_BOT_TOKEN:"t"},c,items,client,{now:()=>clock});
+  return {r,posts,store,again:await D.deliver(arch,{DISCORD_BOT_TOKEN:"t"},c,items,client,{now:()=>base})};
+ };
+ // First attempt allowed, 429, then the item expires: the retry is not sent and no receipt is written.
+ let v=await run(base+60000);
+ a.equal(v.posts,1);a.equal(v.r.sent,0);a.equal(v.r.expired,1);a.deepEqual(v.r.retryStopped,{expired:1});
+ a.ok(![...v.store.keys()].some(k=>k.endsWith("-confirmed.json")));
+ a.equal(v.again.sent,0);a.equal(v.posts,1); // the open reservation is never replayed blindly
+ // 429, then the protected window (06:00 PT) opens: stop and report the window.
+ v=await run(Date.parse("2026-12-10T14:00:00Z"));
+ a.equal(v.posts,1);a.equal(v.r.sent,0);a.equal(v.r.protectedWindow,true);a.deepEqual(v.r.retryStopped,{protected_window:1});
+ // 429, then still admissible: the existing retry delivers exactly once.
+ v=await run(base+1000);
+ a.equal(v.posts,2);a.equal(v.r.sent,1);a.equal(v.r.retryStopped,undefined);a.equal(v.again.alreadyClaimed,1);
+});
+
+test("every POST attempt rechecks protection and full-context admission after a 429 (research watchlist)",async()=>{
+ const start=Date.parse("2026-12-13T16:30:00Z"),c=D.config({...env,ELITE_STRIKERS_GOBLIN_WATCHLIST_CHANNEL_ID:"1011111111111111111"});
+ const wl=await admittedWatchlist("goblin","retry",start);
+ const run=async(after429)=>{
+  const store=new Map(),arch={putIfAbsent:async(k,v)=>store.has(k)?false:(store.set(k,v),true),read:async k=>store.get(k)||null};
+  let clock=start,posts=0;
+  const client=async(u,o)=>{posts++;if(posts===1){clock=after429;return {status:429,json:async()=>({retry_after:.001})};}
+   return {status:200,json:async()=>({id:String(100000000000000000+posts),channel_id:u.split("/channels/")[1].split("/")[0],author:{id:"611111111111111111"},content:JSON.parse(o.body).content})};};
+  const r=await D.deliver(arch,env,c,[wl],client,{now:()=>clock,botId:"611111111111111111",production:true});
+  return {r,posts};
+ };
+ let v=await run(Date.parse("2026-12-13T16:55:00Z")); // 08:55 PT, protected
+ a.equal(v.posts,1);a.equal(v.r.sent,0);a.equal(v.r.protectedWindow,true);a.deepEqual(v.r.retryStopped,{protected_window:1});
+ v=await run(wl.expiresAt-60000); // before the game, after the full-context packet's validity
+ a.equal(v.posts,1);a.equal(v.r.sent,0);a.equal(v.r.fullContextHeld,1);a.deepEqual(v.r.retryStopped,{full_context:1});
+ v=await run(start+1000);
+ a.equal(v.posts,2);a.equal(v.r.sent,1);a.equal(v.r.retryStopped,undefined);
+});

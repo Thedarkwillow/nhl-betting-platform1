@@ -86,3 +86,33 @@ the merged version also skips the current day, which was not timed.
 ## State
 
 Backlog at 01:45 UTC: 27,592 pending, all future games. Qualification report at 02:15 UTC: 110 slices pass, 66 beat 50%, 0 calibrated.
+
+---
+
+# 06:15 UTC run: participation step out of memory
+
+The change above (#1792) did not work in production. The first paper-grade run on it (52901386352) reached the 4 GB heap limit in the
+participation step after 4.6 minutes and wrote no receipts, for posted picks or for forecasts. The workflow stays green when this step fails.
+The replay before the merge had run with a 12 GB limit, so it could not show this.
+
+## Cause and repair
+
+To grade posted picks the step loaded every NBA, NHL and NFL final and kept them all, with every superseded NFL season file. Now each sport is
+read once, only rows of the posted games are kept, and superseded NFL files are released. The selected rows and the evidence rules are the
+same. Measured on the repository archive, what stays in memory after the three reads falls from 2,462 MB to 119 MB. The step also gets an
+8 GB limit.
+
+## Evidence
+
+Read-only replay on the real archive with the default 4.3 GB limit, writes kept in memory (run 52914756941): finished in 277 seconds, peak
+3.1 GB. All 4 posted markets resolved (3 verified zeros, 1 void), and 502 forecasts of players who did not play on December 30.
+
+Acceptance: the first paper-grade run on merged code logs `watchlist.resolved` above 0, and later record runs show Dec 26 and Dec 28 with
+0 pending.
+
+## State
+
+- Qualification report at 05:15 UTC: 107 slices pass (105 on settled slates), 64 beat 50%, 0 calibrated.
+- The public report is 6.98 of 7 MB. Three trimming stages are left and would take it to 5.85, 5.67 and 2.99 MB.
+- Backlog at 05:50 UTC: 22,749 pending, all future games.
+- Tier report 52890081070 and full regression 52911859924 passed.

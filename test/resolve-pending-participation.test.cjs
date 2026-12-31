@@ -134,6 +134,11 @@ test("posted watchlist picks without a forecast are examined only when overdue, 
   receipt("voided",{outcome:"void",settlement:{rule:"r",reason:"officially_inactive"}}),
   receipt("zero",{outcome:"lower",actual:0,settlement:{rule:"r",reason:"participated_no_stat_recorded",verification:"espn_category_absent_team_total_reconciled",period:"full_game"}})]})));
  const history=()=>[{sport:"NFL",market:"receptions",playerId:"final",eventId:"2026_16_BUF_NYJ",startAt:start,availableAt:"2026-12-29T12:00:00Z",value:3,officialFinal:true}];
+ // Two open dates still read each sport's finals once: holding or repeating them ran the job out of memory (run 52901386352).
+ await W.recordPosts(ar,"2026-12-27",[pick({playerId:"00-2",eventId:"2026_16_KC_LV"}),pick({playerId:"final"})],Date.parse("2026-12-27T17:05:00Z"));
+ const loads=[],both=await postedRows(ar,t,7,sport=>{loads.push(sport);return history();});
+ a.deepEqual([loads,both.map(r=>r.playerId).sort()],[["NFL"],["00-1","00-1","00-2","zero"]]);
+ for(const k of [...store.keys()])if(k.includes("2026-12-27"))store.delete(k);
  const rows=await postedRows(ar,t,7,history);
  // Both sides of one line are one fact; a verified zero for receptions does not cover targets.
  a.deepEqual(rows.map(r=>[r.playerId,r.market]),[["00-1","receptions"],["00-1","receiving_yards"],["zero","receiving_targets"]]);

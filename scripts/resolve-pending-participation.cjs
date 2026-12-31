@@ -49,15 +49,21 @@ async function readParticipation(a,t,lookbackDays){
 // receipts cannot settle a forecast. Dates whose records are final for both tiers are skipped.
 const WATCHLIST="watchlist";
 async function postedRows(a,t,lookbackDays,history){
- const W=require("./goblin-watchlist-record.cjs"),out=new Map();let receipts=null;
+ const W=require("./goblin-watchlist-record.cjs"),out=new Map(),dates=[];
  // Today's picks are left for tomorrow: reading a date takes up to 40 seconds and few of them can be overdue yet.
  for(const date of W.openDates(t).slice(0,-1)){
   const states=await Promise.all(["goblin","standard"].map(tier=>W.readState(a,date,tier)));
   if(states.every(s=>s.final&&!s.open))continue;
   const picks=(await W.readPosts(a,date)).filter(p=>["NBA","NHL","NFL"].includes(p.sport)&&p.candidateId&&p.playerId!=null&&p.eventId!=null&&p.market&&Number.isFinite(p.line)&&Date.parse(p.gameStartAt)<=t);
-  if(!picks.length)continue;
-  receipts??=await readParticipation(a,t,lookbackDays);
-  const finals=[...new Set(picks.map(p=>p.sport))].flatMap(history),ids=new Map(picks.map(p=>[W.pickKey(p),{playerId:p.playerId,eventId:p.eventId,startAt:p.gameStartAt}]));
+  if(picks.length)dates.push(picks);
+ }
+ if(!dates.length)return [];
+ // Each sport's finals are read once, and only the posted games are kept: a pick is graded from rows of its own game.
+ const events=new Map();for(const p of dates.flat())(events.get(p.sport)??events.set(p.sport,new Set()).get(p.sport)).add(String(p.eventId));
+ const finals=[];for(const [sport,ids] of events)for(const v of history(sport))if(ids.has(String(v.eventId)))finals.push(v);
+ const receipts=await readParticipation(a,t,lookbackDays);
+ for(const picks of dates){
+  const ids=new Map(picks.map(p=>[W.pickKey(p),{playerId:p.playerId,eventId:p.eventId,startAt:p.gameStartAt}]));
   for(const g of W.gradePicks(picks,ids,finals,t,receipts)){
    if(g.outcome!=="pending"||g.pendingKind!=="final_overdue"||g.finalStage!=="no_player_game_final")continue;
    const k=JSON.stringify([g.sport,String(g.playerId),String(g.eventId),g.market]);if(out.has(k))continue;
@@ -191,8 +197,11 @@ async function nflEvidence(rows,client){
 }
 async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname,".."),client=fetch}={}){
  let requests=0;
- const t=Date.parse(now().toISOString()),histories=new Map();
- const history=sport=>{if(!histories.has(sport))histories.set(sport,require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport}));return histories.get(sport);};
+ const t=Date.parse(now().toISOString());let nflHistory=null;
+ // One cutoff per run, so superseded NFL season files are released (retainFiles:false, same rows; about 1.7 GB). Only
+ // NFL rows are kept for the zero checks below; NBA and NHL rows are read once by postedRows.
+ const load=sport=>require("./morning-paper-research.cjs").history(root,new Date(t).toISOString(),{sport,retainFiles:false});
+ const history=sport=>sport==="NFL"?nflHistory??=load(sport):load(sport);
  const forecasts=await pendingRows(a,t,lookbackDays);
  // Posted picks are an extra source: a failure to read them must not stop the forecasts from being resolved.
  let posted=[],postedStatus="read";try{posted=await postedRows(a,t,lookbackDays,history);}catch{postedStatus="unavailable";}

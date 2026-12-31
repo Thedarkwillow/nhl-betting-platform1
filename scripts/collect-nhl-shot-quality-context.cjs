@@ -13,7 +13,7 @@ function checkTeams(game,packet){
 const root="morning/nhl-official-shot-quality-v1/games/",pp="morning/nhl-pp-workload-v1/games/";
 async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,store,protectedWindow,maxGames=8}={}){
  store??=require("./morning-board-identity-join.cjs").immutable;protectedWindow??=require("./challenger-pregame-snapshot.cjs").protectedWindow;
- const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,unblockedWithCoordinates:0,missingCoordinates:0,missingBlockedShooter:0,requests:0,paidRequests:0,failures:{}};
+ const at=clock(),out={status:"source_attempts_completed",eligibleGames:0,readbackGames:0,rawCandidateReadbacks:0,unblockedWithCoordinates:0,missingCoordinates:0,missingBlockedShooter:0,requests:0,paidRequests:0,failures:{}};
  if(protectedWindow(dt(at)))return {...out,status:"protected_window_skip"};
  for(const g of [...new Map(games.map(g=>[g.eventId,g])).values()]){
   if(out.requests>=maxGames||protectedWindow(dt(clock())))break;
@@ -24,15 +24,25 @@ async function collect(a,games,{clock=()=>new Date().toISOString(),client=fetch,
    const pkt=await a.read(p+"/"+r.digest+".json");if(!pkt||sha(pkt)!==r.digest)throw Error("shot_pp_digest");const d=JSON.parse(pkt);
    if(d.kind!=="restricted_nhl_pp_workload_v1"||d.gameId!==g.eventId||!sameInstant(d.startAt,g.startAt)||!(dt(g.startAt)<dt(d.observedAt)&&dt(d.observedAt)<=dt(r.readbackAt))||!hash(d.digests?.box)||!Array.isArray(d.rows)||d.rows.length!==36)throw Error("shot_pp_contract");
    const box=await a.read(p+"/box-"+d.digests.box);if(!box||sha(box)!==d.digests.box)throw Error("shot_box_digest");
-   out.eligibleGames++;if(!await a.putIfAbsent(k+"/attempts/"+at.slice(0,10)+".json",bytes({observedAt:clock(),ppDigest:r.digest})))continue;
+   const claimDay=at.slice(0,10),claimAt=clock();out.eligibleGames++;if(!await a.putIfAbsent(k+"/attempts/"+claimDay+".json",bytes({observedAt:claimAt,ppDigest:r.digest})))continue;
    if(protectedWindow(dt(clock())))break;out.requests++;
    const response=await client("https://api-web.nhle.com/v1/gamecenter/"+g.eventId+"/play-by-play",{redirect:"error",signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error("http_"+response.status);
    const raw=Buffer.from(await response.arrayBuffer());if(!raw.length||raw.length>2000000)throw Error("shot_source_size");const pbpDigest=sha(raw),observedAt=clock();
+   // Keep bounded, already-fetched source bytes even when stricter normalized
+   // reconciliation rejects them. A candidate is never a verified packet;
+   // the ordinary reader still requires and replays the unchanged success receipt.
+   if(protectedWindow(dt(observedAt)))break;
+   if(!(dt(at)<=dt(claimAt)&&dt(claimAt)<=dt(observedAt)))throw Error("shot_candidate_clock");
+   await store(a,k+"/pbp-"+pbpDigest,raw);
+   const candidateReadbackAt=clock();if(protectedWindow(dt(candidateReadbackAt)))break;
+   if(!(dt(observedAt)<=dt(candidateReadbackAt)))throw Error("shot_candidate_clock");
+   await store(a,k+"/attempts/"+claimDay+"-source.json",bytes({kind:"restricted_nhl_shot_source_candidate_v1",eventId:g.eventId,startAt:g.startAt,claimDay,ppDigest:r.digest,boxDigest:d.digests.box,pbpDigest,observedAt,readbackAt:candidateReadbackAt,verifiedShotPacket:false}));
+   out.rawCandidateReadbacks++;
    const normalized=S.parse(JSON.parse(box),JSON.parse(raw),{eventId:g.eventId,startAt:g.startAt,boxDigest:d.digests.box,pbpDigest,readbackAt:observedAt});
    checkTeams(g,normalized);
    if(normalized.roster.length!==36||!normalized.roster.every(x=>d.rows.some(r=>r.playerId===String(x.id)&&normalized.teams.some(t=>t.id===x.team&&t.code===r.team))))throw Error("shot_pp_roster_mismatch");
    if(protectedWindow(dt(clock())))break;
-   await store(a,k+"/pbp-"+pbpDigest,raw);const normalizedBytes=bytes({...normalized,ppDigest:r.digest}),digest=sha(normalizedBytes);await store(a,k+"/"+digest+".json",normalizedBytes);
+   const normalizedBytes=bytes({...normalized,ppDigest:r.digest}),digest=sha(normalizedBytes);await store(a,k+"/"+digest+".json",normalizedBytes);
    const readbackAt=clock();if(protectedWindow(dt(readbackAt)))break;
    await store(a,k+"/receipt.json",bytes({kind:"nhl_official_shot_quality_receipt_v1",digest,readbackAt,ppDigest:r.digest}));
    out.readbackGames++;out.unblockedWithCoordinates+=normalized.shots.length;out.missingCoordinates+=normalized.missingCoordinates;out.missingBlockedShooter+=normalized.missingBlockedShooter;

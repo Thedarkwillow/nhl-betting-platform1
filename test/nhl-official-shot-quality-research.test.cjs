@@ -38,6 +38,13 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  a.equal(totalsHeld.readbackGames,0);
  a.deepEqual(totalsHeld.failures,{shot_player_totals_sog_below_box:1});
  a.equal(s.has(prefix+"/receipt.json"),false);
+ // An independently replayable candidate is not a verified shot packet.
+ const badRaw=b(pbp),badDigest=sha(badRaw);
+ a.equal(totalsHeld.rawCandidateReadbacks,1);
+ a.deepEqual(s.get(prefix+"/pbp-"+badDigest),badRaw);
+ const candidate=JSON.parse(s.get(prefix+"/attempts/2026-12-19-source.json"));
+ a.deepEqual(candidate,{kind:"restricted_nhl_shot_source_candidate_v1",eventId:id,startAt:t,claimDay:"2026-12-19",ppDigest:digest,boxDigest,pbpDigest:badDigest,observedAt:clock(),readbackAt:clock(),verifiedShotPacket:false});
+ a.deepEqual(await C.read(arc,games,clock()),[]);
  a.equal((await C.collect(arc,games,opts)).requests,0);
  pbp.plays[1].typeDescKey="shot-on-goal";
  // Same original invalid player gate; its event-specific reason is passed
@@ -48,6 +55,31 @@ test("bounded intake reuses prior PP box receipts, readbacks immutable coordinat
  a.equal(held.readbackGames,0);a.deepEqual(held.failures,{shot_player_identity_goal_skater_missing:1});
  a.equal(s.has(prefix+"/receipt.json"),false);
  const repeat=await C.collect(arc,games,opts);a.equal(repeat.requests,0);
+ // A protected window reached during the existing HTTP request must not
+ // write the newly fetched bytes, candidate marker or normalized receipt.
+ const reset=()=>{for(const k of [...s.keys()])if(k.startsWith(prefix+"/"))s.delete(k);};
+ reset();pbp.plays[0].details.scoringPlayerId=10;
+ let now=clock(),requests=0;
+ const protectedAt="2026-12-19T08:31:00Z",protect=v=>v>=Date.parse(protectedAt);
+ const crossing=await C.collect(arc,games,{...opts,clock:()=>now,protectedWindow:protect,client:async()=>{requests++;return {ok:true,arrayBuffer:async()=>{now=protectedAt;return b(pbp);}};}});
+ a.equal(crossing.requests,1);a.equal(crossing.rawCandidateReadbacks,0);a.equal(crossing.readbackGames,0);
+ a.equal([...s.keys()].filter(k=>k.startsWith(prefix+"/")).length,1);
+ now=clock();
+ a.equal((await C.collect(arc,games,{...opts,clock:()=>now,protectedWindow:protect,client:async()=>{requests++;throw Error("duplicate");}})).requests,0);
+ a.equal(requests,1);
+ // A protection boundary reached by a raw write may leave bounded bytes,
+ // but must not leave a candidate marker or verified success receipt.
+ reset();now=clock();
+ const afterRaw=await C.collect(arc,games,{...opts,clock:()=>now,protectedWindow:protect,store:async(a,k,v)=>{await store(a,k,v);if(k.startsWith(prefix+"/pbp-"))now=protectedAt;}});
+ a.equal(afterRaw.rawCandidateReadbacks,0);a.equal(afterRaw.readbackGames,0);
+ a.ok(s.has(prefix+"/pbp-"+sha(b(pbp))));a.ok(!s.has(prefix+"/attempts/2026-12-19-source.json"));a.ok(!s.has(prefix+"/receipt.json"));
+ a.deepEqual(await C.read(arc,games,clock()),[]);
+ // A conflicting byte at the content-addressed source key is never
+ // certified by a duplicate claim or accepted as a verified game.
+ reset();now=clock();s.set(prefix+"/pbp-"+sha(b(pbp)),Buffer.from("different bytes"));
+ const conflict=await C.collect(arc,games,opts);
+ a.equal(conflict.rawCandidateReadbacks,0);a.equal(conflict.readbackGames,0);
+ a.deepEqual(conflict.failures,{readback:1});a.ok(!s.has(prefix+"/attempts/2026-12-19-source.json"));a.ok(!s.has(prefix+"/receipt.json"));
 });
 
 function shootoutFixture(){

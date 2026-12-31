@@ -116,3 +116,35 @@ Acceptance: the first paper-grade run on merged code logs `watchlist.resolved` a
 - The public report is 6.98 of 7 MB. Three trimming stages are left and would take it to 5.85, 5.67 and 2.99 MB.
 - Backlog at 05:50 UTC: 22,749 pending, all future games.
 - Tier report 52890081070 and full regression 52911859924 passed.
+
+---
+
+# 09:15 UTC run: backlog rows that are not overdue
+
+Handoff cg-20261231-not-overdue-clock-detail. The backlog report counts every row that is not yet overdue as `future_event`. That includes
+games that started in the last six hours and rows with an unreadable start time, so the total was easy to misread as "not started".
+
+`src/pending-backlog.cjs` now also writes `notOverdueClockDetail` (totals, by sport, by platform and tier):
+
+| Reason | Meaning |
+| --- | --- |
+| `future_scheduled_start` | the scheduled start is after the report time |
+| `recent_scheduled_start` | the scheduled start was reached, within six hours; this does not prove the game was played |
+| `unverified_start_clock` | the start or the report time is not a readable time |
+
+The `future_event` count, the six-hour rule, grading and exact recovery are unchanged, and nothing extra is read. Tests cover both time
+boundaries, unreadable times, and that the parts add up to the old count.
+
+Acceptance: the first paper-grade run on merged code publishes the new counts in `data/pending-backlog.json`, adding up to `future_event`.
+
+## Also accepted
+
+- #1799: paper-grade run 52916712950 resolved 4 of 4 posted markets and 502 forecasts, and record run 52921529126 shows Dec 26 and Dec 28
+  with 0 pending. Claim released.
+
+## State
+
+- Backlog at 07:56 UTC: 16,620 pending, all NFL games not yet overdue.
+- Qualification report at 08:28 UTC: 112 slices pass (110 on settled slates), 68 beat 50%, 0 calibrated.
+- Paper-grade report job: 61 of 90 minutes (run 52924434471).
+- Still open: the December 31 NBA freeze (shot-zone evidence and `trackingShotZoneCoverage`), and #1729 after the next NFL game.

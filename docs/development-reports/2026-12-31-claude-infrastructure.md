@@ -41,3 +41,11 @@
 - NFL readback in the 06 slot: the free sportsbook backup capture in run 52974175408 priced 1/1 NFL games (422 rows), 8/8 NHL (1,249) and 9/9 NBA (4,279). The Odds API pre-capture 06 slot used 0 credits (`no_spare_credits`: 2,840 remaining is below the 2,000 reserve plus the remaining DFS slot allotments). That is the designed pacing, not a fault. Credits reset 2027-01-01.
 - No failed, timed-out or startup-failure runs since 12:45Z. Cancellations are superseded finals-watchdog, paper-summary and Early-line runs. No new handoffs to this lane. Neon stays locked until 2027-01-01T00:00Z.
 - Next: confirm 52992571842's result and the 09 slot capture readback after 10:40 PT; the daily briefing is due on the first run between 10:40 and 13:40 PT.
+
+## Scheduled run 10:45 PT / 18:45Z
+
+- Published the daily operational briefing (`2026-12-31-operational-briefing.md`).
+- NFL readback is verified in both DFS slots: 52978451695 (06) and 53005121164 (09) each captured and read back 1 of 16 NFL events, using 280 credits per slot. 2,280 credits are left.
+- The last executed record run, 52992571842, succeeded with 0 failed. The 18:23Z run skipped inside the protected window. Two earlier record failures (52837519188, 52875491157) were the designed `record_identity_unresolved_suppressed` gate.
+- No new handoffs to this lane. The Neon branch is archived at 579,764,224 bytes. The lock lifts at 2027-01-01T00:00Z.
+- Next: after 00:00Z, confirm the Neon branch wakes and props intake writes resume, with read-only SQL counts as evidence. Keep record delivery at 0 failed.

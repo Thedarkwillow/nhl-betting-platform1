@@ -11,6 +11,7 @@ const ROOT='morning/nhl-official-shot-quality-v1/research/';
 const MIN_GAMES=5,H=3600000;
 const hash=x=>/^[a-f0-9]{64}$/.test(x??'');
 const indexKey=ms=>ROOT+'index/'+new Date(ms).toISOString().slice(0,13).replace('T','/')+'.json';
+const extraKey=ms=>indexKey(ms).replace(/\.json$/,'-extra.json');
 const code=x=>/^[A-Z]{2,3}$/.test(x??'');
 function teamMap(games){
  const byId=new Map(),byCode=new Map();
@@ -134,23 +135,58 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  const receipt=bytes({kind:'restricted_nhl_shot_quality_prior_profiles_receipt_v1',asOf,readbackAt,digest});
  await store(a,key.replace(/\.json$/,'-receipt.json'),receipt);
  if(!receipt.equals(Buffer.from(await a.read(key.replace(/\.json$/,'-receipt.json')))))throw Error('shot_profile_receipt_readback');
- const indexAt=clock();
+ let indexAt=clock();
  if(protectedWindow(dt(indexAt)))return {...report,status:'profile_receipt_readback_no_index'};
- const pointer=bytes({kind:'restricted_nhl_shot_quality_profile_index_v1',asOf,readbackAt,indexAt,digest});
- const ik=indexKey(dt(indexAt)),indexed=await a.putIfAbsent(ik,pointer);
- if(indexed&&!pointer.equals(Buffer.from(await a.read(ik))))throw Error('shot_profile_index_readback');
- return diagnosed({...report,status:'research_profile_readback_verified',digest,readbackAt,indexAt,indexed});
+ const pointer=()=>bytes({kind:'restricted_nhl_shot_quality_profile_index_v1',asOf,readbackAt,indexAt,digest});
+ const ik=indexKey(dt(indexAt)),first=pointer();
+ let indexed=await a.putIfAbsent(ik,first),indexDisposition='primary';
+ if(indexed&&!first.equals(Buffer.from(await a.read(ik))))throw Error('shot_profile_index_readback');
+ if(!indexed){
+  // An immutable hourly pointer may describe a narrower game scope. Preserve it,
+  // and expose at most one independently intact expansion in this same hour.
+  // Neither forecast values nor retrospective accuracy select the expansion.
+  const existing=await a.read(ik,{missingOk:true});
+  if(!existing)throw Error('shot_profile_index_readback');
+  const priorIndex=checkedPointer(existing,ik);
+  if(dt(priorIndex.indexAt)>dt(indexAt))throw Error('shot_profile_index_contract');
+  const prior=await packetFromPointer(a,priorIndex);
+  indexDisposition=scopeDisposition(prior,payload);
+  const expands=indexDisposition==='same_hour_expansion_occupied';
+  if(expands){
+   const after=clock();
+   if(protectedWindow(dt(after))||indexKey(dt(after))!==ik)return diagnosed({...report,status:'profile_receipt_readback_no_index',digest,readbackAt,indexAt,indexed:false,indexDisposition:'same_hour_expansion_clock_closed'});
+   indexAt=after;
+   const k=extraKey(dt(indexAt)),b=pointer();
+   indexed=await a.putIfAbsent(k,b);
+   if(indexed){
+    if(!b.equals(Buffer.from(await a.read(k))))throw Error('shot_profile_index_readback');
+    indexDisposition='same_hour_expanded_scope';
+   }
+  }
+ }
+ return diagnosed({...report,status:'research_profile_readback_verified',digest,readbackAt,indexAt,indexed,indexDisposition});
 }
-// Only discover packets by their actual immutable availability clock, not game date.
-async function readProfiles(a,asOf,{maxPackets=1}={}){
- const at=dt(asOf);if(!Number.isFinite(at))throw Error('shot_profile_clock');
- if(!Number.isSafeInteger(maxPackets)||maxPackets<1||maxPackets>3)throw Error('shot_profile_packet_limit');
- const packets=[],digests=new Set();
- for(let h=0;h<=24;h++){
-  const k=indexKey(at-h*H),b=await a.read(k,{missingOk:true});if(!b)continue;
-  const i=JSON.parse(b);
-  if(i.kind!=='restricted_nhl_shot_quality_profile_index_v1'||!hash(i.digest)||!(dt(i.asOf)<=dt(i.readbackAt)&&dt(i.readbackAt)<=dt(i.indexAt))||indexKey(dt(i.indexAt))!==k)throw Error('shot_profile_index_contract');
-  if(dt(i.indexAt)>=at||dt(i.indexAt)<at-24*H||dt(i.asOf)<at-24*H)continue;
+// Select by new exact source coverage, never by the model output. An
+// overlapping event must have the same exact game and all source digests.
+function scopeDisposition(prior,candidate){
+ const old=new Map(prior.sources.map(s=>[s.eventId,s]));
+ let expands=false;
+ for(const source of candidate.sources){
+  const o=old.get(source.eventId);
+  if(!o){expands=true;continue;}
+  if(dt(o.startAt)!==dt(source.startAt)||!['boxDigest','pbpDigest','ppDigest'].every(k=>o[k]===source[k])||
+     [...o.teams].sort((a,b)=>a-b).join(',')!==[...source.teams].sort((a,b)=>a-b).join(','))return 'same_hour_source_conflict';
+  if(o.teamTotalsOnly===true&&source.teamTotalsOnly!==true)expands=true;
+ }
+ return expands?'same_hour_expansion_occupied':'same_hour_scope_already_covered';
+}
+function checkedPointer(b,k){
+ const i=JSON.parse(b);
+ if(i.kind!=='restricted_nhl_shot_quality_profile_index_v1'||!hash(i.digest)||!(dt(i.asOf)<=dt(i.readbackAt)&&dt(i.readbackAt)<=dt(i.indexAt))||
+    ![indexKey(dt(i.indexAt)),extraKey(dt(i.indexAt))].includes(k))throw Error('shot_profile_index_contract');
+ return i;
+}
+async function packetFromPointer(a,i){
   const key=ROOT+i.asOf.slice(0,10)+'/'+i.digest+'.json';
   const raw=await a.read(key,{missingOk:true}),rb=await a.read(key.replace(/\.json$/,'-receipt.json'),{missingOk:true});
   if(!raw||!rb||sha(raw)!==i.digest)throw Error('shot_profile_digest');
@@ -171,9 +207,37 @@ async function readProfiles(a,asOf,{maxPackets=1}={}){
   T.validate(p.teamMatchupGames,p.sources);
   if(p.sources.some(s=>s.teamTotalsOnly===true&&!(p.teamMatchupGames??[]).some(g=>g.eventId===s.eventId)))throw Error("shot_profile_team_only_no_totals");
   const packet={...p,digest:i.digest,availableAt:i.indexAt};
-  if(maxPackets===1)return packet;
-  if(!digests.has(i.digest)){packets.push(packet);digests.add(i.digest);}
-  if(packets.length===maxPackets)break;
+ return packet;
+}
+// Only discover packets by their actual immutable availability clock, not game date.
+async function readProfiles(a,asOf,{maxPackets=1}={}){
+ const at=dt(asOf);if(!Number.isFinite(at))throw Error('shot_profile_clock');
+ if(!Number.isSafeInteger(maxPackets)||maxPackets<1||maxPackets>3)throw Error('shot_profile_packet_limit');
+ const packets=[],digests=new Set();
+ const timely=i=>dt(i.indexAt)<at&&dt(i.indexAt)>=at-24*H&&dt(i.asOf)>=at-24*H;
+ for(let h=0;h<=24;h++){
+  const ms=at-h*H,k=indexKey(ms),b=await a.read(k,{missingOk:true});if(!b)continue;
+  const first=checkedPointer(b,k);
+  if(!timely(first))continue;
+  // Preserve legacy one-packet reads and their exact order. Multi-packet
+  // research can also see the single bounded later scope; no new source calls.
+  const primary=await packetFromPointer(a,first);
+  if(maxPackets===1)return primary;
+  const candidates=[primary];
+  const ek=extraKey(ms),eb=await a.read(ek,{missingOk:true});
+  if(eb){
+   const extra=checkedPointer(eb,ek);
+   if(dt(extra.indexAt)<dt(first.indexAt))throw Error('shot_profile_index_contract');
+   if(timely(extra)){
+    const expanded=await packetFromPointer(a,extra);
+    if(scopeDisposition(primary,expanded)!=='same_hour_expansion_occupied')throw Error('shot_profile_extra_scope_contract');
+    candidates.unshift(expanded);
+   }
+  }
+  for(const packet of candidates){
+   if(!digests.has(packet.digest)){packets.push(packet);digests.add(packet.digest);}
+   if(packets.length===maxPackets)return packets;
+  }
  }
  return maxPackets===1?null:packets;
 }

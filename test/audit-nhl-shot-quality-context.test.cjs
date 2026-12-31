@@ -168,3 +168,47 @@ test("candidate audit distinguishes a partly probed game when the time guard clo
  a.equal(r.candidateAudit.partiallyInspectedGames,1);a.equal(r.candidateAudit.claimDayProbes,1);a.equal(r.candidateAudit.unscannedMissingGames,1);a.equal(r.candidateAudit.notFullyInspectedMissingGames,2);
  a.equal(r.requests,0);a.equal(f.m.size,0);
 });
+
+test("a later same-hour profile with NEW verified game scope is discoverable without overwriting the earlier pointer",async()=>{
+ const f=fixture(10),first=await A.run(f.arc,f.values.slice(0,5),{clock,store:f.store,read:f.read});
+ const later=()=>'2026-12-21T12:10:00Z';
+ const second=await A.run(f.arc,f.values.slice(5),{clock:later,store:f.store,read:f.read});
+ a.equal(second.indexed,true);a.equal(second.indexDisposition,"same_hour_expanded_scope");
+ a.deepEqual((await A.readProfiles(f.arc,'2026-12-21T12:09:59Z',{maxPackets:3})).map(p=>p.digest),[first.digest]);
+ const packets=await A.readProfiles(f.arc,'2026-12-21T12:11:00Z',{maxPackets:3});
+ a.deepEqual(packets.map(p=>p.digest),[second.digest,first.digest]);
+ a.deepEqual(packets.map(p=>p.sources.length),[5,5]);
+ // Keep the legacy single-packet consumer unchanged.
+ a.equal((await A.readProfiles(f.arc,'2026-12-21T12:11:00Z')).digest,first.digest);
+ const extras=[...f.m.keys()].filter(k=>k.endsWith("-extra.json"));a.equal(extras.length,1);
+ const third=await A.run(f.arc,f.values,{clock:()=>'2026-12-21T12:20:00Z',store:f.store,read:f.read});
+ a.equal(third.indexed,false);a.equal([...f.m.keys()].filter(k=>k.endsWith("-extra.json")).length,1);
+ a.deepEqual((await A.readProfiles(f.arc,'2026-12-21T12:21:00Z',{maxPackets:3})).map(p=>p.digest),[second.digest,first.digest]);
+});
+
+test("same-hour duplicate scope does not consume the expansion slot; conflicting source proof holds",async()=>{
+ const f=fixture(6),first=await A.run(f.arc,f.values.slice(0,5),{clock,store:f.store,read:f.read});
+ const later=()=>'2026-12-21T12:10:00Z';
+ const duplicate=await A.run(f.arc,f.values.slice(0,5),{clock:later,store:f.store,read:f.read});
+ a.equal(duplicate.indexDisposition,"same_hour_scope_already_covered");a.equal(duplicate.indexed,false);
+ a.equal([...f.m.keys()].filter(k=>k.endsWith("-extra.json")).length,0);
+ const altered=f.values.map((g,i)=>i===0?{...g,pbpDigest:'b'.repeat(64)}:g);
+ const conflict=await A.run(f.arc,altered,{clock:later,store:f.store,read:async(a,gs)=>altered.filter(v=>gs.some(g=>v.eventId===g.eventId))});
+ a.equal(conflict.indexDisposition,"same_hour_source_conflict");a.equal(conflict.indexed,false);
+ a.equal([...f.m.keys()].filter(k=>k.endsWith("-extra.json")).length,0);
+ const expanded=await A.run(f.arc,f.values,{clock:later,store:f.store,read:f.read});
+ a.equal(expanded.indexed,true);
+ const p=await A.readProfiles(f.arc,'2026-12-21T12:11:00Z',{maxPackets:3});
+ a.deepEqual(p.map(x=>x.digest),[expanded.digest,first.digest]);
+ const k=[...f.m.keys()].find(k=>k.endsWith("-extra.json"));f.m.set(k,Buffer.from("{}"));
+ await a.rejects(A.readProfiles(f.arc,'2026-12-21T12:11:00Z',{maxPackets:3}),/shot_profile_index_contract/);
+});
+
+test("multi-packet reader independently rejects a relabelled primary pointer as a same-hour expansion",async()=>{
+ const f=fixture(),first=await A.run(f.arc,f.values,{clock,store:f.store,read:f.read});
+ const k=[...f.m.keys()].find(k=>/index\/.+\.json$/.test(k)),extra=k.replace(/\.json$/,"-extra.json");
+ const pointer=JSON.parse(f.m.get(k));pointer.indexAt="2026-12-21T12:10:00Z";
+ f.m.set(extra,Buffer.from(JSON.stringify(pointer)));
+ a.equal((await A.readProfiles(f.arc,"2026-12-21T12:11:00Z")).digest,first.digest);
+ await a.rejects(A.readProfiles(f.arc,"2026-12-21T12:11:00Z",{maxPackets:3}),/shot_profile_extra_scope_contract/);
+});

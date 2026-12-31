@@ -10,6 +10,7 @@
 const {createHash}=require("node:crypto");
 const {archiveFrom,immutable}=require("./morning-board-identity-join.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
+const {readIndexed}=require("../src/indexed-archive-documents.cjs");
 const PREFIX="morning/context-snapshot-v1",HOLDS="morning/context-holds-v1",FREEZES="morning/paper-cal-v1";
 const SPORTS={NBA:"basketball/nba",NHL:"hockey/nhl",NFL:"football/nfl"};
 const LANES=["scheduled","underdog-scheduled","deployment"];
@@ -303,10 +304,8 @@ async function decide(a,{now=()=>Date.now(),identities,graded=[],label,teammateH
  return {status:"holds_frozen",date,label,...counts,weakMarkets:weak.size,byFreezeDate,frozenByDate:diag};
 }
 async function readHolds(a,date){
- const out=[];for(let i=0;i<500;i++){const b=await a.read(HOLDS+"/"+date+"/index/"+i+".json",{missingOk:true});if(!b)break;const x=JSON.parse(b);const d=await a.read(x.key,{missingOk:true});
-  // Legacy entries (before readback stamps) use the decision clock; their games were rechecked by start time below.
-  if(d&&sha(d)===x.digest)out.push({...JSON.parse(d),readbackAt:x.readbackAt??x.decidedAt});}
- return out;
+ // Legacy entries (before readback stamps) use the decision clock; their games were rechecked by start time below.
+ return (await readIndexed(a,HOLDS+"/"+date+"/index/")).map(({x,doc})=>({...doc,readbackAt:x.readbackAt??x.decidedAt}));
 }
 async function main(){
  const a=archiveFrom(process.env),mode=process.argv[2]??"pregame",t=Date.now();

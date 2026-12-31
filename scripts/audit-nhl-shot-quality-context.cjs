@@ -95,19 +95,27 @@ async function run(a,games,{clock=()=>new Date().toISOString(),protectedWindow=(
  const diagnosed=async base=>{
  // Inspect only missing success receipts, at most 8 games and two UTC
  // claim days. No source requests, writes, or candidate promotion.
- const diagnostic={inspectedGames:0,statusCounts:{},rejectionReasons:{},invalid:{},unscannedMissingGames:unavailable.length};
+ const diagnostic={inspectedGames:0,fullyInspectedGames:0,partiallyInspectedGames:0,claimDayProbes:0,statusCounts:{},rejectionReasons:{},invalid:{},unscannedMissingGames:unavailable.length,notFullyInspectedMissingGames:unavailable.length};
  const days=[0,86400000].map(offset=>new Date(started-offset).toISOString().slice(0,10));
  const count=(m,k)=>m[k]=(m[k]??0)+1;
- for(const g of unavailable.slice(0,8)){
+ // Rotate the stable exact scope over UTC hours without creating claims,
+ // changing the two-day lookback, or increasing the eight-game budget.
+ const cap=Math.min(8,unavailable.length),offset=cap?Math.floor(started/H)*cap%unavailable.length:0;
+ for(let i=0;i<cap;i++){
   if(protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)break;
-  diagnostic.inspectedGames++;
+  const g=unavailable[(offset+i)%unavailable.length];
+  let probes=0;
   for(const day of days){
    if(protectedWindow(dt(clock()))||dt(clock())-started>=maxMs)break;
+   probes++;diagnostic.claimDayProbes++;
    try{const x=await inspectCandidate(a,g,day,asOf);count(diagnostic.statusCounts,x.status);if(x.reason)count(diagnostic.rejectionReasons,x.reason);}
    catch(e){count(diagnostic.invalid,/^[a-z_0-9]{1,120}$/.test(e?.message??"")?e.message:"candidate_archive_read_failed");}
   }
+  if(probes){diagnostic.inspectedGames++;if(probes===days.length)diagnostic.fullyInspectedGames++;else diagnostic.partiallyInspectedGames++;}
  }
- diagnostic.unscannedMissingGames-=diagnostic.inspectedGames;return {...base,candidateAudit:diagnostic};
+ diagnostic.unscannedMissingGames-=diagnostic.inspectedGames;
+ diagnostic.notFullyInspectedMissingGames-=diagnostic.fullyInspectedGames;
+ return {...base,candidateAudit:diagnostic};
  };
  const result=summarize(retained,asOf);Object.assign(report,result.summary);
  const goalieProof={revision:"opponent_box_positive_toi_v1",verifiedReplayGames:0,counts:{}};

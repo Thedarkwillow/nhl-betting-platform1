@@ -46,15 +46,17 @@ async function cs2Docs(a,{client=fetch}={}){
  report.listed=ids.length;
  return {docs:await docsFor(a,ids,id=>CS2_BASE+"/done/"+id+".json",report),report};
 }
-// LoL: gol.gg season player manifests list players; each player's done marker names the archived matchlist.
-const LOL_BASE="morning/esports-golgg-lol-v1",LOL_SEASONS=["S16","S15","S14","S13","S12","S11"];
-async function lolDocs(a){
+// LoL: gol.gg season lists name the players; the list entry or the player's done marker names the archived matchlist.
+const LOL_BASE="morning/esports-golgg-lol-v1",LOL_OLDEST=11,GG=require("./collect-golgg-lol.cjs");
+async function lolDocs(a,{now=()=>new Date()}={}){
  const report={seasons:[],players:0,documents:0,notArchived:0,emptyMatchlists:0,badDocuments:0};const jobs=[];
- for(const season of LOL_SEASONS){const m=await a.read(LOL_BASE+"/history/"+season+"-players.json",{missingOk:true});if(!m)continue;
-  const players=JSON.parse(m.toString()).players??[];report.seasons.push({season,players:players.length});for(const p of players)if(Number.isSafeInteger(p.playerId))jobs.push([season,p.playerId]);}
+ for(const season of GG.seasonsBack(now().getTime(),LOL_OLDEST)){const players=await GG.seasonPlayers(a,season);if(!players)continue;
+  report.seasons.push({season,players:players.length});for(const p of players)jobs.push([season,p.playerId,p.key]);}
  report.players=jobs.length;const docs=[];
- await pool(jobs,12,async([season,id])=>{const mk=await a.read(LOL_BASE+"/history/done/"+season+"/"+id+".json",{missingOk:true});if(!mk){report.notArchived++;return;}
-  let key;try{key=JSON.parse(mk.toString()).key;}catch{report.badDocuments++;return;}if(!key){report.emptyMatchlists++;return;}
+ await pool(jobs,12,async([season,id,key])=>{
+  if(!key){const mk=await a.read(LOL_BASE+"/history/done/"+season+"/"+id+".json",{missingOk:true});if(!mk){report.notArchived++;return;}
+   try{key=JSON.parse(mk.toString()).key;}catch{report.badDocuments++;return;}}
+  if(!key){report.emptyMatchlists++;return;}
   const b=await a.read(key,{missingOk:true});if(!b){report.badDocuments++;return;}try{docs.push(JSON.parse(b.toString()));report.documents++;}catch{report.badDocuments++;}});
  return {docs,report};
 }

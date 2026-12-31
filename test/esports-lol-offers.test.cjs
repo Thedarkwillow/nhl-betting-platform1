@@ -70,7 +70,7 @@ test("nothing is bound without one proven series, current rosters and a unique h
 test("the player list marks a name shared by two players",()=>{
  const h=ids=>"<table><tr><th>Player</th><th>Games</th><th>Avg kills</th></tr>"+ids.map(i=>`<tr><td><a href="./player-stats/${i}/">Same</a></td><td>3</td><td>1</td></tr>`).join("")+"</table>";
  assert.equal(G.playerIndex(h([1,2])).get("same").ambiguous,true);assert.equal(G.playerIndex(h([1,1])).get("same").ambiguous,undefined);
- assert.deepEqual(S.seasonsNow(Date.parse("2027-01-20T00:00:00Z")),["S17","S16"]);
+ assert.deepEqual(G.seasonsNow(Date.parse("2027-01-20T00:00:00Z")),["S17","S16"]);
 });
 test("a gol.gg timeout or server error is retried once and a refusal is not",async()=>{
  const run=async statuses=>{const a=mem(),w=web();a.s.set(KEY,capture(board));let n=0;const client=async(u,o)=>{if(u.includes("gol.gg")&&n<statuses.length){const s=statuses[n++];if(s==="timeout")throw Object.assign(Error("x"),{name:"TimeoutError"});if(s!==200)return new Response("",{status:s});}return w.client(u,o);};

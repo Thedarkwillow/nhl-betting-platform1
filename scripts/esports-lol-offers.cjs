@@ -17,7 +17,7 @@ const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
 const G=require("./collect-golgg-lol.cjs"),GRID=require("./esports-free-source-adapters.cjs");
 const C=require("../src/esports-cod-offers.cjs"),L=require("../src/esports-lol-forecast.cjs");
 const BASE="morning/esports-lol-forecast-v1",SPORT="LOL",GG="morning/esports-golgg-lol-v1",TITLE="3",SOURCE="grid_series_state";
-const dt=Date.parse,MIN_LEAD=15*60000,NEAR=90*60000,DAY=86400000,SEASONS=["S16","S15","S14"];
+const dt=Date.parse,MIN_LEAD=15*60000,NEAR=90*60000,DAY=86400000,OLDEST=14;
 const FILES=["src/esports-cod-offers.cjs","src/esports-dota-forecast.cjs","src/esports-lol-forecast.cjs","scripts/esports-lol-offers.cjs"];
 const revision=()=>crypto.createHash("sha256").update(Buffer.concat(FILES.map(f=>fs.readFileSync(path.join(__dirname,"..",f))))).digest("hex").slice(0,16);
 const offerKey=o=>sha(Buffer.from([SPORT,o.projectionId,o.line,o.tier??""].join("|"))).slice(0,32);
@@ -55,14 +55,13 @@ function finals(state,row){
   players:s.games.flatMap(g=>g.players.map(p=>({gameNum:g.providerMapOrdinal,playerId:num(p.providerPlayerId),teamId:num(p.providerTeamId),kills:p.kills})))}};
 }
 // ---- gol.gg ----
-async function archived(a){
- const jobs=[];
- for(const season of SEASONS){const m=await a.read(GG+"/history/"+season+"-players.json",{missingOk:true});if(!m)continue;
-  for(const p of JSON.parse(m.toString()).players??[])if(Number.isSafeInteger(p.playerId))jobs.push(GG+"/history/done/"+season+"/"+p.playerId+".json");}
+async function archived(a,t){
+ const jobs=[],keys=[];
+ for(const season of G.seasonsBack(t,OLDEST))for(const p of await G.seasonPlayers(a,season)??[])
+  if(p.key)keys.push(p.key);else jobs.push(GG+"/history/done/"+season+"/"+p.playerId+".json");
  const read=async keys=>{const out=[];for(let i=0;i<keys.length;i+=512)for(const b of await G.readMany(a,keys.slice(i,i+512),24))if(b)out.push(JSON.parse(b.toString()));return out;};
- return {docs:await read((await read(jobs)).map(x=>x.key).filter(Boolean))};
+ return {docs:await read([...keys,...(await read(jobs)).map(x=>x.key).filter(Boolean)])};
 }
-const seasonsNow=t=>{const y=new Date(t).getUTCFullYear()-2010;return ["S"+y,"S"+(y-1)];};
 // Exact name -> one gol.gg id over this and last season's lists. A name held by two ids is ambiguous.
 async function golgg({client=fetch,pause=sleep,now,report,maxRequests=60}){
  const names=new Map(),clashes=new Set();report.golgg={requests:0,stopped:null,seasons:[]};let current=null;
@@ -74,7 +73,7 @@ async function golgg({client=fetch,pause=sleep,now,report,maxRequests=60}){
   return {html:b.toString("utf8"),digest:sha(b),observedAt:now().toISOString()};};
  // One retry for a timeout or server error (both lists failed once on Dec 26). A refusal (401, 403, 429) is never retried.
  const get=async p=>{if(report.golgg.stopped)return null;let x=await once(p);if(x==="retry")x=await once(p);if(x&&x!=="retry")return x;if(!report.golgg.stopped)bump(report.golgg,"failed");return null;};
- for(const season of seasonsNow(now().getTime())){const pg=await get("/players/list/season-"+season+"/split-ALL/tournament-ALL/");if(!pg)continue;
+ for(const season of G.seasonsNow(now().getTime())){const pg=await get("/players/list/season-"+season+"/split-ALL/tournament-ALL/");if(!pg)continue;
   let ix;try{ix=G.playerIndex(pg.html);}catch{continue;}if(!ix.size)continue;current??=season;report.golgg.seasons.push({season,players:ix.size});
   for(const [k,p] of ix){const n=C.norm(p.name);if(p.ambiguous||names.has(n)&&names.get(n)!==p.playerId)clashes.add(n);names.set(n,p.playerId);}}
  return {complete:report.golgg.seasons.length>0&&!report.golgg.stopped&&!report.golgg.failed,
@@ -120,7 +119,7 @@ async function freeze(a,captureKey,{env,client=fetch,pause=sleep,now=()=>new Dat
   const d=await gg.matchlist(id,tag);if(!d){report.history.currentListMissing++;ids.set(bp.playerId,null);continue;}
   ids.set(bp.playerId,id);report.history.currentLists++;if(d.kind)current.push(d);}
  // Without the current list the average could miss recent games, so that player is not forecast.
- const old=history??await archived(a),h=L.gameRows([...current,...old.docs]),at=now().getTime(),fit=L.fit(h.rows);
+ const old=history??await archived(a,now().getTime()),h=L.gameRows([...current,...old.docs]),at=now().getTime(),fit=L.fit(h.rows);
  Object.assign(report.history,{games:h.games,series:h.series,conflictingGames:h.conflictingGames,rho:fit?.rho??null,dispersion:fit?.disp??null});
  const rows=[];
  for(const {o,bp} of bound){const id=ids.get(bp.playerId);if(!id)continue;const f=dt(o.eventStartsAt)>at+MIN_LEAD?L.forecast(fit,id,{maps:o.maps,line:o.line,beforeMs:at}):null;if(!f){report.forecasts.insufficientHistory++;continue;}
@@ -170,7 +169,7 @@ async function probe(a,{env,client=fetch,pause=sleep,now=()=>new Date(),history}
   for(const id of new Set(f.g.players.map(p=>p.playerId))){report.finals.players++;if(roster.has(id)){report.finals.playersOnCurrentRoster++;tagged.push(roster.get(id));played.add(roster.get(id));}}}
  report.upcomingRosters=[];for(const m of (ahead??[]).slice(0,2))for(const id of [m.team1Id,m.team2Id]){const r=await q.roster(id);report.upcomingRosters.push(r?.length??null);tagged.push(...(r??[]).map(p=>p.tag));}
  const gg=await golgg({client,pause,now,report}),names={checked:0,matched:0,ambiguous:0,missing:0};for(const n of new Set(tagged)){names.checked++;const id=gg.id(n);names[id==="ambiguous"?"ambiguous":id===null?"missing":"matched"]++;}names.playedRecently=played.size;names.playedRecentlyMatched=[...played].filter(n=>Number.isSafeInteger(gg.id(n))).length;report.golggNames=names;
- const h=L.gameRows((history??await archived(a)).docs);report.history={games:h.games,series:h.series,conflictingGames:h.conflictingGames,playerGames:h.rows.length};report.backtest=L.backtest(h.rows);
+ const h=L.gameRows((history??await archived(a,t)).docs);report.history={games:h.games,series:h.series,conflictingGames:h.conflictingGames,playerGames:h.rows.length};report.backtest=L.backtest(h.rows);
  return report;
 }
 async function latestCapture(a,{now=()=>new Date(),hours=30}={}){
@@ -184,4 +183,4 @@ if(require.main===module)(async()=>{
  if(mode==="freeze"){if(key==="latest")key=await latestCapture(a);console.log(JSON.stringify(key?await freeze(a,key,{dry}):{kind:"esports_lol_offer_freeze_v1",status:"no_recent_capture"}));}
  else if(mode==="grade")console.log(JSON.stringify(await grade(a,{dry})));else if(mode==="probe")console.log(JSON.stringify(await probe(a)));else throw Error("invalid_mode");
 })().catch(e=>{console.error(JSON.stringify({status:"esports_lol_offers_failed",reason:/^[a-z_]+$/.test(e?.message)?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={freeze,grade,probe,finals,fixtures,latestCapture,offerKey,seasonsNow,BASE,SOURCE};
+module.exports={freeze,grade,probe,finals,fixtures,latestCapture,offerKey,BASE,SOURCE};

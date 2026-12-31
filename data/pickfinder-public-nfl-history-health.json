@@ -1,6 +1,6 @@
 {
   "kind": "public_nfl_native_history_health_v1",
-  "generatedAt": "2026-12-31T07:27:31.473058Z",
+  "generatedAt": "2026-12-31T20:48:28.297066Z",
   "seasons": {
     "2022": {
       "status": "cached",
@@ -35,7 +35,7 @@
       "completeHistoricalSeason": true
     },
     "2026": {
-      "status": "observed",
+      "status": "retained_prior_source_regression",
       "games": 272,
       "finalGames": 240,
       "playerRows": 16606,
@@ -49,7 +49,7 @@
         "scoreObservedNoAcceptedPlayerRows": 0,
         "scoreObservedNoAcceptedButExactWeeklyRows": 0,
         "scoreObservedWithAcceptedPlayerRows": 240,
-        "asOf": "2026-12-31T07:27:11.314690Z",
+        "asOf": "2026-12-31T20:48:06.629970Z",
         "byUtcStartDate": {
           "2026-09-10": {
             "dueGames": 1,
@@ -597,6 +597,9 @@
           }
         },
         "rule": "Kickoff at least six hours earlier; schedule score and source-native player rows, not independent final or settlement proof."
+      },
+      "regression": {
+        "priorPlayerGameMissing": 5
       }
     }
   },

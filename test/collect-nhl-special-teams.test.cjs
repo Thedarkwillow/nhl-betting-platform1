@@ -361,3 +361,26 @@ test("ordinary fallback audits the blank goalie PP clock without accepting a hel
  assert.equal(r.http400MarkersVerified,1);assert.equal(archive.m.has(gameKey(f.game.id)),false);
  assert.ok(!JSON.stringify(r).includes("G. Keeper"));
 });
+
+test("ordinary held workload mismatch reports only bounded field, direction and magnitude without admitting the game",async()=>{
+ for(const [end,bucket] of [["19:58","two"],["19:56","three_to_five"],["19:40","six_to_thirty"],["19:00","over_thirty"]]){
+  const f=fullToiFallbackFixture(),archive=fakeArchive();
+  f.shifts.data[0].endTime=end;f.shifts.data[0].duration=end;
+  const r=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+  assert.equal(r.stored,0);assert.equal(r.http400MarkersVerified,1);assert.equal(r.requests,6);
+  assert.deepEqual(r.officialToiFallback.failureDetails,{strength_total_mismatch:1});
+  assert.deepEqual(r.officialToiFallback.strengthMismatchMagnitude,{["total_reconstructed_short_"+bucket]:1});
+  assert.equal(archive.m.has(gameKey(2026020001)),false);
+ }
+});
+
+test("strength magnitude is directional and preserves the one-second acceptance boundary",async()=>{
+ for(const [official,stored] of [["19:59",1],["19:58",0]]){
+  const f=fullToiFallbackFixture(),archive=fakeArchive();
+  f.game.playerByGameStats.awayTeam.forwards[0].toi=official;
+  f.html=f.html.replace(/<tr><td>1<\/td><td>C<\/td><td>TEST1, PLAYER<\/td>.*?<\/tr>/,r=>r.replaceAll("20:00",official));
+  const r=await runArchive({archive,client:fallbackClient(f,[]),seasons:[2026],delayMs:0,maxGames:1,maxRequests:6,now:()=>"2026-12-22T12:00:00Z"});
+  assert.equal(r.stored,stored);assert.equal(r.requests,6);
+  assert.deepEqual(r.officialToiFallback.strengthMismatchMagnitude,stored?{}:{total_reconstructed_long_two:1});
+ }
+});

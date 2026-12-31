@@ -165,9 +165,9 @@ async function nflEvidence(rows,client){
  const rosterTeam=(season,week,gsis)=>{const k=season+"|"+week;if(!teamIdx.has(k)){const d=bySeason.get(String(season));const m=new Map();if(d)for(const x of d.roster)if(x.week===String(week))m.set(x.gsis_id,canonicalTeam("NFL",x.team));teamIdx.set(k,m);}return teamIdx.get(k).get(gsis)??null;};
  return {game,requests,rosterTeam};
 }
-async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname,".."),client=fetch}={}){
+async function run(a,{now=()=>new Date(),lookbackDays=7,root=path.join(__dirname,".."),client=fetch,rowsOf=pendingRows}={}){
  let requests=0;
- const t=Date.parse(now().toISOString()),pending=await pendingRows(a,t,lookbackDays);
+ const t=Date.parse(now().toISOString()),pending=await rowsOf(a,t,lookbackDays);
  const espn=new Map(),nhl=new Map();
  // NHL: the official gamecenter boxscore lists every dressed forward, defenseman and goalie (zero-stat ones too).
  for(const id of [...new Set(pending.filter(r=>r.sport==="NHL"&&Date.parse(r.startAt??"")<=t).map(r=>String(r.eventId)))]){

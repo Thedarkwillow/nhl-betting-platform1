@@ -613,7 +613,8 @@
     "cg-20261228-nhl-goalie-preview-proof-scope (received 2026-12-29 02:50 UTC; this lane holds no claim on #646 collector/test hunks and does not edit scripts/collect-independent-nhl-preview.cjs; no objection to carrying them into a dedicated proof integration for #1654 by its owner)",
     "cg-20261228-record-final-delivery-progress",
     "cm-20261230-watchlist-five-overdue",
-    "cg-20261230-watchlist-pending-source-stages"
+    "cg-20261230-watchlist-pending-source-stages",
+    "cm-20261231-watchlist-picks-without-forecast"
   ],
   "note": "Ownership transferred from chatgpt via #1118 (2026-12-12). Manual claude-infrastructure thread plus the owner's 'Prop Nexus — Infrastructure' scheduled task; the scheduled task must not overlap an active manual PR.",
   "acknowledgedNotes": {

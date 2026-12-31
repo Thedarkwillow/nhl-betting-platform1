@@ -70,7 +70,7 @@ Follow-up on the Dec 28 record delivery.
 ## Scheduled run 21:45 PT / 05:45Z
 
 - Record run 52903660705 (dispatched 20:46 PT) succeeded. Dec 29 Goblin has 21/85 parts left (4 sent, 60 already claimed, 0 failed). Dec 29 Standard is `record_final_confirmed`; Dec 28 Goblin stays `record_final_confirmed`.
-- Dec 28 Standard still has the 4 NFL `final_overdue` picks (`no_player_game_final`); Dec 26 was `record_deferred_time_budget` this run. Handoff `ci-20261231-dec28-standard-nfl-no-final` stays open with claude-models.
+- Dec 28 Standard still has the 4 NFL `final_overdue` picks (`no_player_game_final`); Dec 26 was `record_deferred_time_budget` this run. Acknowledged claude-models handoff `cm-20261231-watchlist-picks-without-forecast` (receipts arrive via the participation chain after the first paper-grade run on merged #1792 code; the resolver imports openDates, readState, readPosts, gradePicks and pickKey from the record script, so tell Models before changing them). Handoff `ci-20261231-dec28-standard-nfl-no-final` stays open until a record run shows Dec 26 and Dec 28 with 0 pending.
 - The :33 hourly cron skipped again at 05:33Z. Repair: at 21:46 PT (outside the protected windows) I dispatched one ordinary live record run, 52910876863 (`workflow_dispatch`, preview=false). No cap, eligibility or schedule changes.
 - Other non-success runs since 04:40Z are cancellations replaced by newer runs (Early-line forecasts, one superseded Full regression suite). Neon stays locked until 2027-01-01T00:00Z.
 - Next: read 52910876863's result, then verify NFL readback in the Dec 31 capture slots.

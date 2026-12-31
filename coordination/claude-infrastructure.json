@@ -315,7 +315,9 @@
         "scripts/discord-bot-destinations.cjs (single POST call site only; api() unchanged)",
         "test/discord-bot-destinations.test.cjs (two new retry-cutoff tests only)"
       ],
-      "prs": [],
+      "prs": [
+        1830
+      ],
       "dependsOn": [
         "PR #1821 merged 2026-12-31T19:47:37Z",
         "claude-models replied 2026-12-31T21:33:45Z: no overlap, go ahead",
@@ -734,7 +736,8 @@
         "branch": "claude-infra/2026-12-29-1045-briefing",
         "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
       }
-    }
+    },
+    "pr": 1830
   },
   "scheduledRunCheckpoint": {
     "at": "2026-12-31T19:50:00Z",

@@ -147,3 +147,24 @@ test("missing shots get a bounded candidate-only diagnostic, never a successful 
  const payload=JSON.parse([...f.m.values()].find(x=>JSON.parse(x).kind==="restricted_nhl_shot_quality_prior_profiles_v1"));
  a.equal(payload.sources.length,5);
 });
+
+test("bounded candidate audit rotates across twelve missing receipts without repeating the same prefix every hour",async()=>{
+ const f=fixture(5),scope=Array.from({length:17},(_,i)=>game(i));
+ const union=new Set(),selections=[],diagnostics=[];
+ for(const hour of [0,1]){
+  const seen=new Set(),calls=[],at=new Date(Date.parse(t)+hour*3600000).toISOString();
+  const r=await A.run(f.arc,scope,{clock:()=>at,store:f.store,read:f.read,inspectCandidate:async(a,g,day,asOf)=>{a;seen.add(g.eventId);calls.push(day);return {status:"candidate_missing"};}});
+  a.equal(r.unavailableGames,12);a.equal(r.candidateAudit.inspectedGames,8);
+  a.equal(calls.length,16);a.equal(seen.size,8);a.equal(r.candidateAudit.unscannedMissingGames,4);diagnostics.push(r.candidateAudit);
+  selections.push(seen);for(const id of seen)union.add(id);
+ }
+ a.equal(union.size,12);a.notDeepEqual(selections[0],selections[1]);
+ for(const d of diagnostics){a.equal(d.fullyInspectedGames,8);a.equal(d.claimDayProbes,16);}
+});
+test("candidate audit distinguishes a partly probed game when the time guard closes between UTC claim days",async()=>{
+ const f=fixture(0),scope=[game(0),game(1)];let stopped=false,calls=0;
+ const r=await A.run(f.arc,scope,{clock,store:f.store,read:f.read,protectedWindow:()=>stopped,inspectCandidate:async()=>{calls++;stopped=true;return {status:"candidate_missing"};}});
+ a.equal(calls,1);a.equal(r.candidateAudit.inspectedGames,1);a.equal(r.candidateAudit.fullyInspectedGames,0);
+ a.equal(r.candidateAudit.partiallyInspectedGames,1);a.equal(r.candidateAudit.claimDayProbes,1);a.equal(r.candidateAudit.unscannedMissingGames,1);a.equal(r.candidateAudit.notFullyInspectedMissingGames,2);
+ a.equal(r.requests,0);a.equal(f.m.size,0);
+});

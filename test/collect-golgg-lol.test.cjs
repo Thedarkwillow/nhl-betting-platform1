@@ -92,7 +92,44 @@ test("full-stats backfill skips done games across chunks, newest first, within b
  const row=(label,v)=>'<tr><td>'+label+'</td>'+Array(10).fill('<td>'+v+'</td>').join("")+'</tr>';
  const html='<table><tr><td>Player</td>'+players+'</tr>'+row("Kills",1)+row("Deaths",2)+row("Assists",3)+row("Golds",9000)+'</table>';
  const calls=[];const client=async u=>{calls.push(Number(new URL(u).pathname.split("/")[3]));return {status:200,arrayBuffer:async()=>Buffer.from(html)};};
- const r=await fullStatsBackfill(a,{client,pause:async()=>{},maxRequests:3});
+ const r=await fullStatsBackfill(a,{client,pause:async()=>{},seasons:["S16"],maxRequests:3});
  assert.equal(r.playersScanned,1);assert.equal(r.gamesSeen,100);assert.equal(r.gamesAlreadyDone,80);
  assert.deepEqual(calls,[519,518,517]);assert.equal(r.gamesArchived,3);
+});
+
+// A season list and match lists whose length follows `games` ({playerId:count}); two players share a name.
+function seasonSite(games){
+ const calls=[],bySeason=u=>games[/season-(S\d+)/.exec(u)[1]]??{};
+ const ok=h=>({status:200,arrayBuffer:async()=>Buffer.from(h)});
+ return {calls,client:async u=>{calls.push(new URL(u).pathname);const g=bySeason(u);
+  if(u.includes("/players/list/"))return ok('<table><tr><th>Player</th><th>Games</th><th>Avg kills</th></tr>'+Object.entries(g).map(([id,n])=>'<tr><td><a href="./player-stats/'+id+'/x/">'+(id<3?"Twin":"P"+id)+'</a></td><td>'+n+'</td><td>2</td></tr>').join("")+'</table>');
+  const id=Number(u.split("/player-matchlist/")[1].split("/")[0]);
+  return ok('<table><tr><th>Champion</th><th>Result</th><th>KDA</th><th>Date</th><th>Game</th></tr>'+Array.from({length:g[id]},(_,i)=>'<tr><td>Ahri</td><td>Victory</td><td>'+i+'/1/2</td><td>2027-01-20</td><td><a href="../game/stats/'+(9000+i)+'/page-game/">x</a></td></tr>').join("")+'</table>');}};
+}
+const memory=()=>{const store=new Map();return {store,putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,b);return true;},read:async k=>store.get(k)??null};};
+
+test("a running season is listed again and only changed players are fetched again",async()=>{
+ const {refresh,seasonPlayers}=require("../scripts/collect-golgg-lol.cjs"),K=require("../scripts/evaluate-esports-kill-models.cjs");
+ const a=memory(),base="morning/esports-golgg-lol-v1/history/",now=()=>new Date("2027-01-21T00:00:00Z"),games={S17:{},S16:{1:4,5:2}},opt=s=>({client:s.client,pause:async()=>{},now});
+ a.store.set(base+"S16-players.json",Buffer.from(JSON.stringify({players:[{playerId:1,name:"Twin",games:3},{playerId:5,name:"P5",games:2}]})));
+ for(const id of [1,5]){a.store.set("old"+id,Buffer.from(JSON.stringify({kind:"golgg_lol_player_matchlist_v1",playerId:id,rows:[]})));a.store.set(base+"done/S16/"+id+".json",Buffer.from(JSON.stringify({key:"old"+id})));}
+ // The new season has no games yet: nothing may be saved for it. Last season's late games are picked up.
+ let s=seasonSite(games),r=await refresh(a,opt(s));
+ assert.deepEqual(r.seasons.map(x=>[x.season,x.changed,x.archived]),[["S17",0,0],["S16",1,1]]);
+ assert.ok(![...a.store.keys()].some(k=>k.includes("S17")));
+ // First games, both players of the shared name included; then one player plays on.
+ games.S17={1:1,2:1,3:2};r=await refresh(a,opt(s=seasonSite(games)));assert.equal(r.playersArchived,3);
+ games.S17[2]=6;r=await refresh(a,opt(s=seasonSite(games)));assert.equal(r.playersArchived,1);assert.ok(s.calls.includes("/players/player-matchlist/2/season-S17/split-ALL/tournament-ALL/"));
+ r=await refresh(a,opt(s=seasonSite(games)));assert.equal(s.calls.length,2);assert.equal(r.playersArchived,0);
+ assert.deepEqual((await seasonPlayers(a,"S17")).map(p=>[p.playerId,p.games]),[[2,6],[3,2],[1,1]]);
+ // Readers get the newest list of each player and the backfilled document of unchanged ones.
+ const x=await K.lolDocs(a,{now});assert.equal(x.report.documents,5);assert.equal(x.report.notArchived,0);
+ assert.deepEqual(x.docs.map(d=>[d.season??"old",d.playerId,d.rows.length]).sort().map(String),["S16,1,4","S17,1,1","S17,2,6","S17,3,2","old,5,0"]);
+});
+
+test("a stopped refresh keeps what it archived and resumes",async()=>{
+ const {refresh}=require("../scripts/collect-golgg-lol.cjs"),a=memory(),s=seasonSite({S17:{3:1,4:2,5:3}}),base={pause:async()=>{},seasons:["S17"]};let n=0;
+ const r=await refresh(a,{...base,client:async u=>++n>2?{status:429,arrayBuffer:async()=>Buffer.from("")}:s.client(u)});assert.equal(r.stopped,"http_429");assert.equal(r.playersArchived,1);assert.equal(n,3);
+ const again=await refresh(a,{...base,client:s.client});assert.equal(again.seasons[0].changed,2);assert.equal(again.playersArchived,2);
+ const down=await refresh(memory(),{...base,seasons:["S17","S16"],client:async()=>{throw Error("x");}});assert.equal(down.failures.network,2);assert.equal(down.playersArchived,0);
 });

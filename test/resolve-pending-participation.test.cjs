@@ -119,3 +119,30 @@ for(const status of ["CUT","EXE"])test("NFL: a player "+(status==="CUT"?"cut":"o
  // A roster row or snap from another week changes nothing.
  a.equal((await run({roster:["14,NYJ,ACT,Cut Kicker,00-1,9,KickCu00"],snaps:["2026_14_MIA_NE,14,Cut Kicker,KickCu00,MIA,0,0,4"]})).status,"void");
 });
+test("posted watchlist picks without a forecast are examined only when overdue, exact and not covered yet",async()=>{
+ const W=require("../scripts/goblin-watchlist-record.cjs"),{postedRows,PART}=require("../scripts/resolve-pending-participation.cjs");
+ const t=Date.parse("2026-12-30T20:00:00Z"),start="2026-12-29T01:15:00Z",store=new Map(),reads=[];
+ const ar={read:async(k,o)=>{reads.push(k);if(!store.has(k)){if(o?.missingOk)return null;throw Error("missing");}return store.get(k);},putIfAbsent:async(k,b)=>{if(store.has(k))return false;store.set(k,Buffer.from(b));return true;}};
+ let n=0;const pick=(x={})=>({tier:"standard",offerId:"o"+(++n),sport:"NFL",observedAt:"2026-12-28T17:00:00Z",player:"P",team:"BUF",market:"receptions",line:1.5,side:"Higher",gameStartAt:start,researchContext:"incomplete",
+  candidateId:String(n).padStart(64,"0"),playerId:"00-1",eventId:"2026_16_BUF_NYJ",...x});
+ const members=[pick(),pick({side:"Lower"}),pick({market:"receiving_yards",line:9.5}),
+  pick({playerId:"final"}),pick({playerId:"voided"}),pick({playerId:"zero"}),pick({playerId:"zero",market:"receiving_targets"}),
+  pick({playerId:"noid",candidateId:undefined}),pick({playerId:"later",gameStartAt:"2026-12-31T01:15:00Z"}),pick({playerId:"recent",gameStartAt:"2026-12-30T18:00:00Z"})];
+ await W.recordPosts(ar,"2026-12-28",members,Date.parse("2026-12-28T17:05:00Z"));
+ const receipt=(playerId,x)=>({sport:"NFL",playerId,eventId:"2026_16_BUF_NYJ",startAt:start,market:"receptions",...x});
+ store.set(PART+"2026-12-30-1.json",Buffer.from(JSON.stringify({kind:"restricted_participation_settlement_v1",grades:[
+  receipt("voided",{outcome:"void",settlement:{rule:"r",reason:"officially_inactive"}}),
+  receipt("zero",{outcome:"lower",actual:0,settlement:{rule:"r",reason:"participated_no_stat_recorded",verification:"espn_category_absent_team_total_reconciled",period:"full_game"}})]})));
+ const history=()=>[{sport:"NFL",market:"receptions",playerId:"final",eventId:"2026_16_BUF_NYJ",startAt:start,availableAt:"2026-12-29T12:00:00Z",value:3,officialFinal:true}];
+ const rows=await postedRows(ar,t,7,history);
+ // Both sides of one line are one fact; a verified zero for receptions does not cover targets.
+ a.deepEqual(rows.map(r=>[r.playerId,r.market]),[["00-1","receptions"],["00-1","receiving_yards"],["zero","receiving_targets"]]);
+ a.ok(rows.every(r=>r.slot==="watchlist"&&r.platform==="PrizePicks"&&r.outcome==="pending"&&r.period==="full_game"&&r.team==="BUF"));
+ // A receipt written from such a row closes the pick in the next record.
+ store.set(PART+"2026-12-30-2.json",Buffer.from(JSON.stringify({kind:"restricted_participation_settlement_v1",grades:rows.map(r=>({...r,outcome:"lower",actual:0,settlement:{rule:"r",reason:"participated_no_stat_recorded",verification:"espn_category_absent_team_total_reconciled",period:"full_game"}}))})));
+ a.deepEqual(await postedRows(ar,t,7,history),[]);
+ // A date whose record is final for both tiers is not read again.
+ store.delete(PART+"2026-12-30-2.json");
+ for(const tier of ["goblin","standard"]){await W.savePlan(ar,"2026-12-28",tier,0,{mode:"final",fresh:[]},[],t);await W.markDone(ar,"2026-12-28",tier,0,t);}
+ a.deepEqual(await postedRows(ar,t,7,history),[]);
+});

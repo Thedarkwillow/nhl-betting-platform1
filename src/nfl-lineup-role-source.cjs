@@ -171,10 +171,15 @@ function claims(a,events){
 }
 // Historical schedule starting QB identifiers are only admitted for completed
 // regular-season games. A future schedule name/ID cannot become a current starter.
+// Keep role evidence on the same season clock as native history and grading.
+function readRoleHistory(root,at){
+ const {readDocs,nflSeason}=require("../scripts/build-current-prop-nfl-rush-context.cjs"),year=nflSeason(at);
+ return readDocs(root,[year-1,year],{notAfter:at,allowMissing:true});
+}
 function scheduleRows(parsed,at){
  const fields=["season","game_type","week","game_id","gameday","gametime","home_team","away_team","home_score","away_score","home_qb_id","away_qb_id"];
  if(!fields.every(x=>parsed.headers.includes(x))||new Set(parsed.headers).size!==parsed.headers.length)throw Error("schedule_missing_fields");
- const out=new Map(),year=new Date(dt(at)).getUTCFullYear();
+ const out=new Map(),year=require("../scripts/build-current-prop-nfl-rush-context.cjs").nflSeason(at);
  for(const tuple of parsed.rows){
   const r=Object.fromEntries(fields.map(x=>[x,tuple[parsed.headers.indexOf(x)]]));
   const h=canon(r.home_team),a=canon(r.away_team),id=r.game_id;
@@ -183,5 +188,5 @@ function scheduleRows(parsed,at){
  }
  return [...out.values()].filter(Boolean);
 }
-module.exports={clubs,canon,allowed,owner,article,verifyRawArticle,links,targetTeams,prioritizeLinks,exactEvents,claims,scheduleRows,sha,digest};
+module.exports={clubs,canon,allowed,owner,article,verifyRawArticle,links,targetTeams,prioritizeLinks,exactEvents,claims,scheduleRows,readRoleHistory,sha,digest};
 

@@ -193,3 +193,40 @@ test("NHL fallback retains an unmatched denominator for read or unexpected evalu
  a.equal(d.nhlTeamFallback.offers,1);a.equal(d.nhlTeamFallback.unmatched,1);a.equal(d.nhlTeamFallback.attempts,1);
  a.deepEqual(d.nhlTeamFallback.reasons,{packet_evaluation_unverified:1});a.equal(d.features.nhlReconciledTeamMatchup,undefined);
 });
+
+test("archived official availability distinguishes no timely packet, exact adverse match, and corrupt packet without relaxing holds",async()=>{
+ const arc=memoryArchive(),row={...base,tier:"goblin",offerId:"availability-fixture"};
+ let c=await attach(arc,board,[{...row}],[],hist);
+ a.deepEqual(c.officialAvailability,{read:"no_timely_verified_packets",packets:0,lookups:1,dispositions:{no_exact_status:1}});
+ const raw=Buffer.from(JSON.stringify({kind:"restricted_nfl_official_pregame_status_v1",missingIsActive:false,lineupsConfirmed:false,
+  sources:[{url:"https://www.nfl.com/news/nfl-week-13-injury-report-2026-season",sha256:digest,capturedAt:at}],
+  rows:[{eventId:row.eventId,playerId:row.playerId,team:row.team,startAt:row.startAt,status:"out",reportedAt:at}]}));
+ const hash=require("node:crypto").createHash("sha256").update(raw).digest("hex"),k="morning/nfl-official-availability-v1/"+board.date+"/5/";
+ await arc.putIfAbsent(k+hash+".json",raw);
+ await arc.putIfAbsent(k+"receipt.json",Buffer.from(JSON.stringify({kind:"nfl_official_availability_archive_receipt_v1",sha256:hash,readbackAt:at})));
+ c=await attach(arc,board,[{...row},{...row,playerId:"nonmatching"}],[],hist);
+ a.equal(c.withheld,1);
+ a.deepEqual(c.officialAvailability,{read:"verified_packets",packets:1,lookups:2,dispositions:{exact_adverse_status:1,no_exact_status:1}});
+ const read=arc.read;
+ arc.read=async key=>key===k+hash+".json"?Buffer.from("tampered"):read(key);
+ c=await attach(arc,board,[{...row}],[],hist);
+ a.deepEqual(c.officialAvailability,{read:"packet_read_unverified",failure:"bad_status_digest",packets:0,lookups:1,dispositions:{no_exact_status:1}});
+ a.equal(c.withheld,0); // existing archive-only behavior; no positive participation inferred
+ a.ok(c.missing.positive_pregame_participation);
+ arc.read=async key=>{if(key===k+"receipt.json")throw Error("unexpected_private_detail");return read(key);};
+ c=await attach(arc,board,[{...row}],[],hist);
+ a.equal(c.officialAvailability.failure,"unclassified_read_failure");
+ a.ok(!JSON.stringify(c.officialAvailability).includes("unexpected_private_detail"));
+});
+
+test("NHL preview diagnostics distinguish projections, exact adverse, event-only and unavailable without promoting participation",async t=>{
+ const P=require("../scripts/collect-independent-nhl-preview.cjs");
+ t.mock.method(P,"read",async()=>[{}]);
+ t.mock.method(P,"lookup",(_packets,o)=>o.offerId==="projected"?{projectedRole:"F1",positiveParticipationVerified:false}:o.offerId==="out"?{status:"scratched",knownAt:nhAt,receiptDigest:digest}:o.offerId==="eventOnly"?{status:null,projectedRole:null}:o.offerId==="error"?(()=>{throw Error("private_detail");})():null);
+ const rows=["projected","out","eventOnly","missing","error"].map(offerId=>({...nhOffer,offerId}));
+ const c=await attach(memoryArchive(),{sport:"NHL",observedAt:nhAt,date:"2026-12-27"},rows,nhKnown,nhHistory);
+ a.equal(c.withheld,1);
+ a.deepEqual(c.officialAvailability,{read:"verified_packets",packets:1,lookups:5,dispositions:{projected_role_only:1,exact_adverse_status:1,event_only_no_player_status:1,no_exact_status:1,lookup_unverified:1}});
+ a.equal(c.missing.positive_pregame_participation,4);
+ a.ok(!JSON.stringify(c.officialAvailability).includes("private_detail"));
+});

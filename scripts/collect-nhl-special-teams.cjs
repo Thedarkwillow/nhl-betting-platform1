@@ -159,6 +159,16 @@ function verifiedSummary(raw,pbp,expected,rec,shifts){
  const sideById=new Map([[pbp.awayTeam.id,pbp.awayTeam.abbrev],[pbp.homeTeam.id,pbp.homeTeam.abbrev]]);
  const byId=new Map(rows.map(r=>[Number(r.playerId),r]));
  const fail=detail=>{throw P.diagnosticError("fallback_strength_reconcile",detail);};
+ // The first existing mismatch remains the rejection reason. Report a
+ // fixed, counts-only distance and direction so a boundary disagreement
+ // can be distinguished from a much larger reconstructed-clock discrepancy.
+ const compare=(field,actual,official)=>{
+  const delta=actual-official,distance=Math.abs(delta);
+  if(!(distance>1))return;
+  const e=P.diagnosticError("fallback_strength_reconcile","strength_"+field+"_mismatch");
+  if(Number.isSafeInteger(delta))e.strengthMismatchMagnitude=field+"_reconstructed_"+(delta<0?"short":"long")+"_"+(distance===2?"two":distance<=5?"three_to_five":distance<=30?"six_to_thirty":"over_thirty");
+  throw e;
+ };
  if(rows.length!==36||skaters.length!==36||byId.size!==36)fail("strength_roster_count");
  if(rec.issues.length)fail("strength_reconstruction_issues");
  for(const p of skaters){
@@ -168,10 +178,10 @@ function verifiedSummary(raw,pbp,expected,rec,shifts){
   // Player ID and team already match exactly; only the forward spot may differ between official documents.
   if(!P.samePosition(ro.positionCode,p.pos)||!P.samePosition(p.pos,r.position))fail("strength_position_conflict");
   if(![p.total,p.pp,p.pk,p.ev].every(Number.isSafeInteger))fail("strength_clock_invalid");
-  if(Math.abs(p.total-r.totalSeconds)>1)fail("strength_total_mismatch");
-  if(Math.abs(p.pp-r.ppSeconds)>1)fail("strength_pp_mismatch");
-  if(Math.abs(p.pk-r.shSeconds)>1)fail("strength_pk_mismatch");
-  if(Math.abs(p.ev-r.evSeconds)>1)fail("strength_ev_mismatch");
+  compare("total",p.total,r.totalSeconds);
+  compare("pp",p.pp,r.ppSeconds);
+  compare("pk",p.pk,r.shSeconds);
+  compare("ev",p.ev,r.evSeconds);
  }
  if(shifts.some(s=>byId.has(s.playerId)&&roster.get(s.playerId)?.teamId!==s.teamId))fail("strength_shift_team_conflict");
  return {rows,reconciliation:reconcileOfficial(rec.players,new Map(rows.map(r=>[Number(r.playerId),{pp:r.ppSeconds,sh:r.shSeconds}])))};
@@ -196,7 +206,7 @@ const SEASON_GAMES=1312,FINAL=new Set(["FINAL","OFF"]);
 const gameKey=id=>BASE+"/"+id+".json";
 async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],maxGames=40,maxRequests=200,delayMs=2500,now=()=>new Date().toISOString()}){
  const out={kind:"nhl_special_teams_archive_run_v1",stored:0,alreadyArchived:0,notFinal:0,shiftsNotPublished:0,recentlyUnpublishedSkipped:0,seasonsSkippedForUnpublishedShifts:[],failures:{},requests:0,stoppedBy:null,perSeason:{},
-  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},goalieShiftCandidates:{},goalieProofRetained:0,goalieProofReused:0,goalieProofRetentionFailed:0,goalieStrengthDiagnosticRetained:0,goalieStrengthDiagnosticReused:0,goalieStrengthDiagnosticRetentionFailed:0},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
+  requestsByStage:{},failuresByStage:{},officialToiFallback:{attempted:0,verified:0,retainedSources:0,liveSources:0,failures:{},failureDetails:{},failureProofDetails:{},strengthMismatchMagnitude:{},goalieShiftCandidates:{},goalieProofRetained:0,goalieProofReused:0,goalieProofRetentionFailed:0,goalieStrengthDiagnosticRetained:0,goalieStrengthDiagnosticReused:0,goalieStrengthDiagnosticRetentionFailed:0},http400MarkersVerified:0,recentBadRequestSkipped:0,badRequestMarkerInvalid:0,seasonsYieldedForBadRequests:[]};
  // Unpublished shifts and HTTP 400 have different evidence. A 400 is not proof a game or stat is absent.
  const RETRY_DAYS=3,UNPUBLISHED_STREAK=10,BAD_REQUEST_LIMIT=3,BAD_REQUEST_MS=72*3600000,day=d=>String(d).slice(0,10);
  const sourceStages=new Set(["pbp","shifts","official_toi"]);
@@ -275,7 +285,7 @@ async function runArchive({archive,client=fetch,seasons=[2026,2025,2024,2023],ma
       rc=proof.reconciliation;officialTotalsSource="nhl_verified_event_summary";
       officialTotalsEvidence={digests,...(existing?{receiptDigest:existing.receiptDigest,receiptReadbackAt:existing.readbackAt}:{}),source:existing?"retained_verified_pp_workload":"official_event_summary_box_landing"};
       diag.verified++;diag[existing?"retainedSources":"liveSources"]++;failure("official_toi","http_400");
-     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);for(const [k,v] of Object.entries(f.goalieShiftCandidates??{}))diag.goalieShiftCandidates[k]=(diag.goalieShiftCandidates[k]??0)+v;if(!out.stoppedBy&&raw&&(f.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0||f.goalieShiftCandidates?.goal_strength_unverified>0)&&diag.goalieProofRetained+diag.goalieProofReused+diag.goalieProofRetentionFailed+diag.goalieStrengthDiagnosticRetained+diag.goalieStrengthDiagnosticReused+diag.goalieStrengthDiagnosticRetentionFailed===0){
+     }catch(f){const k=/^[a-z0-9_]+$/.test(f.message)?f.message:"fallback_unverified";diag.failures[k]=(diag.failures[k]??0)+1;require("../src/nhl-power-play-evidence.cjs").countFailureDetail(diag.failureDetails,f,diag.failureProofDetails);if(f.message==="fallback_strength_reconcile"&&/^(total|pp|pk|ev)_reconstructed_(short|long)_(two|three_to_five|six_to_thirty|over_thirty)$/.test(f.strengthMismatchMagnitude??""))diag.strengthMismatchMagnitude[f.strengthMismatchMagnitude]=(diag.strengthMismatchMagnitude[f.strengthMismatchMagnitude]??0)+1;for(const [k,v] of Object.entries(f.goalieShiftCandidates??{}))diag.goalieShiftCandidates[k]=(diag.goalieShiftCandidates[k]??0)+v;if(!out.stoppedBy&&raw&&(f.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0||f.goalieShiftCandidates?.goal_strength_unverified>0)&&diag.goalieProofRetained+diag.goalieProofReused+diag.goalieProofRetentionFailed+diag.goalieStrengthDiagnosticRetained+diag.goalieStrengthDiagnosticReused+diag.goalieStrengthDiagnosticRetentionFailed===0){
        const diagnostic=!(f.goalieShiftCandidates?.exact_goalie_shift_and_goal_pp>0),prefix=diagnostic?"goalieStrengthDiagnostic":"goalieProof";
        try{const disposition=await retainGoalieCandidate(archive,id,pbpBytes,shiftBytes,raw,now,diagnostic);diag[prefix+(disposition==="stored"?"Retained":"Reused")]++;}catch{diag[prefix+"RetentionFailed"]++;}
       }if(out.stoppedBy)throw f;throw e;}

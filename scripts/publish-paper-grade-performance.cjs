@@ -59,13 +59,20 @@ function terminalIndexRow(r){
  out.baseline={higher:r.baseline?.higher,lower:r.baseline?.lower,tie:r.baseline?.tie};
  return out;
 }
-// Qualification joins only exact identity, offered sides, historical mass,
+// Qualification joins only exact identity, offered sides and their stated payout, historical mass,
 // outcome and final/verified-zero evidence from grades. Current context,
 // weights, advanced factors and score revisions come from immutable snapshots.
 // Keep pending as well as terminal rows; a missing row changes rejection counts.
+// Most Underdog rows repeat a few multiplier pairs, so equal ones are one object.
+const payouts=new Map();
+function sharedPayout(p){
+ if(!p)return null;
+ const k=(p.higher??"")+"|"+(p.lower??"");return payouts.get(k)??payouts.set(k,p).get(k);
+}
 function qualificationIndexRow(r){
  const out=terminalIndexRow(r);out.officialFinalAt=r.officialFinalAt;
  if(r.settlement!=null)out.settlement={reason:r.settlement.reason,rule:r.settlement.rule,verification:r.settlement.verification,resolvedAt:r.settlement.resolvedAt};
+ if(r.platform==="Underdog")out.pays=sharedPayout(Q.statedPayout(r));
  return out;
 }
 // Loads deduplicated-by-appearance grade rows (settlements plus evidenced participation settlements).

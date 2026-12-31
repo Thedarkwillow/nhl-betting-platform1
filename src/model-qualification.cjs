@@ -3,7 +3,8 @@
 // independently. A slice is (model revision, platform, tier, sport, market). Each slice qualifies on its own; no
 // slice waits for others or for newer models. Gates (unchanged): >=10 untouched slates and >=300 graded rows; the
 // model's Brier must beat the identical-row historical-frequency baseline with a slate-clustered 95% interval below
-// zero; calibration error (binned) <= 0.05. No hit-probability thresholds; no payout ranking (collected only).
+// zero; calibration error (binned) <= 0.05. No hit-probability thresholds; no payout ranking (offeredPayout is
+// informational only).
 const dt=Date.parse;
 const ptDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
 const pacificSlate=at=>ptDay.format(new Date(at));
@@ -64,6 +65,16 @@ function baselineOf(x,r){
  if(b&&[b.higher,b.lower].every(v=>Number.isFinite(v)&&v>=0)&&b.higher+b.lower>0)return b.higher/(b.higher+b.lower);
  return x.secondarySource===true&&Number.isFinite(x.historicalHigher)&&x.historicalHigher>0&&x.historicalHigher<1?x.historicalHigher:null;
 }
+// Payout multiplier Underdog stated for each side of the frozen offer; null when the grade kept no price. `pays` is the
+// compact form the qualification loader keeps, the full grade row has the native offer itself.
+function statedPayout(r){
+ if(r.platform!=="Underdog")return null;
+ if(r.pays!==undefined)return r.pays;
+ const sel=r.nativeOffer?.selections;if(!Array.isArray(sel))return null;
+ const out={};for(const s of sel)if(["higher","lower"].includes(s?.side)&&Number.isFinite(s.payoutMultiplier)&&s.payoutMultiplier>0){
+  if(out[s.side]!==undefined&&out[s.side]!==s.payoutMultiplier)return null;out[s.side]=s.payoutMultiplier;}
+ return Object.keys(out).length?out:null;
+}
 const GATES={slates:10,rows:300,maxCalibrationError:0.05};
 function ece(xs){const b=Array.from({length:10},()=>({n:0,p:0,y:0}));for(const x of xs){const k=Math.min(9,Math.floor(x.p*10));b[k].n++;b[k].p+=x.p;b[k].y+=x.y;}
  return xs.length?b.reduce((s,v)=>s+(v.n?v.n*Math.abs(v.p/v.n-v.y/v.n):0),0)/xs.length:null;}
@@ -107,7 +118,7 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    const slate=pacificSlate(x.startAt),tier=x.tier??"standard",sides=(Array.isArray(r.sides)?r.sides:[]).filter(side=>["Higher","Lower"].includes(side)&&(r.sideTiers?.[side]??r.tier)===tier);
    const final=r.actual===0&&r.settlement?.reason==="participated_no_stat_recorded"?r.settlement.resolvedAt:r.officialFinalAt;
    const calibration=x.secondarySource!==true&&["PrizePicks","Underdog"].includes(x.platform)&&["NBA","NFL","NHL"].includes(x.sport)&&sides.length?{h,y,slate,readback:dt(s.readbackAt),asOf:dt(x.asOf),start:dt(x.startAt),final:dt(final),game:String(r.eventId),key:JSON.stringify([r.eventId,r.playerId,r.period,x.line]),sides:[...new Set(sides)]}:null;
-   return common={slate,calibration,sides};
+   return common={slate,calibration,sides,pay:statedPayout(r)};
   };
   for(const [m,p] of Object.entries(x.pHigher)){if(!Number.isFinite(p)||p<0||p>1)continue;
    // Exact revision from the archived snapshot document itself (never inferred from the alias). V5 is development
@@ -118,8 +129,8 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    if(old?.conflict)continue;
    if(old&&!/^v5/.test(m)&&old.p!==p){a.set(key,{conflict:true});rejected.conflictingForecasts++;continue;}
    if(!old||readback<old.readback){
-    const {slate,calibration,sides}=proof();
-    a.set(key,{p,h,y,slate,readback,calibration,sides});
+    const {slate,calibration,sides,pay}=proof();
+    a.set(key,{p,h,y,slate,readback,calibration,sides,pay});
    }}}
  const out=[];
  for(const [k,m] of slices){slices.delete(k);const xs=[...m.values()].filter(x=>!x.conflict);if(!xs.length)continue;const [model,modelRevision,platform,tier,sport,market]=JSON.parse(k),slates=new Set(xs.map(x=>x.slate)).size,frozen=!/^v5/.test(model);
@@ -140,7 +151,7 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
   const playable=xs.filter(x=>x.sides.includes(x.p>=0.5?"Higher":"Lower")),playableWon=playable.filter(x=>(x.p>=0.5?1:0)===x.y).length;
   const offeredLean={rows:playable.length,slates:new Set(playable.map(x=>x.slate)).size,won:playableWon,hitRate:playable.length?r4(playableWon/playable.length):null,
    higherRows:playable.filter(x=>x.p>=0.5).length,alwaysHigherHitRate:playable.length?r4(playable.filter(x=>x.y===1).length/playable.length):null};
-  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,settledSlates,rows:xs.length,settledRows:settled.length,bySide:{higher:side("higher"),lower:side("lower")},offeredLean,brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
+  out.push({model,modelRevision,frozen,platform,tier,sport,market,slates,settledSlates,rows:xs.length,settledRows:settled.length,bySide:{higher:side("higher"),lower:side("lower")},offeredLean,offeredPayout:offeredPayout(platform,tier,playable),brier:Math.round(brier*1e5)/1e5,historicalBrier:Math.round(base*1e5)/1e5,
    // Informational baselines (never part of the gate): Always-Higher hit rate is the actual Higher share; picks take the side
    // with p>=0.5 for the model and h>=0.5 for the historical-frequency baseline.
    meanP:r4(xs.reduce((t,x)=>t+x.p,0)/xs.length),alwaysHigherHitRate:r4(xs.filter(x=>x.y===1).length/xs.length),
@@ -149,6 +160,18 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    brierDiffVsNeutral:n50?{mean:Math.round(n50.mean*1e5)/1e5,ci95:n50.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,beatsNeutral:n50?n50.ci95[1]<0:null,qualified,qualifiedOnSettledSlates,
    independentCalibration:require("./model-independent-calibration.cjs").evaluate(xs.flatMap(x=>x.calibration?[{p:x.p,...x.calibration}]:[]),{asOf:now})});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
+}
+// What the offered lean was worth: hit rate times Underdog's stated multiplier. A 0.75x pick must win more often than a
+// 1x pick, so a hit rate on priced lines means little alone. PrizePicks states no payout for Goblin and Demon lines, so
+// theirs is unknown, and its Standard lines have one rate (null here). Informational only, never part of the gate.
+function offeredPayout(platform,tier,playable){
+ if(platform==="PrizePicks")return ["goblin","demon"].includes(tier)?{status:"unknown"}:null;
+ if(platform!=="Underdog")return null;
+ const priced=playable.flatMap(x=>{const mult=x.pay?.[x.p>=0.5?"higher":"lower"];return mult?[{slate:x.slate,mult,hit:Number((x.p>=0.5?1:0)===x.y)}]:[];});
+ const n=priced.length,unpriced=playable.length-n;if(!n)return {status:"unavailable",unpriced};
+ const mean=f=>r4(priced.reduce((t,x)=>t+f(x),0)/n),enough=n>=GATES.rows&&new Set(priced.map(x=>x.slate)).size>=GATES.slates;
+ return {status:"stated",rows:n,unpriced,hitRate:mean(x=>x.hit),meanMultiplier:mean(x=>x.mult),payoutAdjusted:mean(x=>x.hit*x.mult),
+  ci95:enough?require("./price-edge.cjs").clustered(priced,x=>x.hit*x.mult).ci95:null};
 }
 // Informational rollup per (model revision, platform, sport, tier) across markets, so Standard, Goblin, Demon and Underdog
 // alternate tiers are compared separately. Row-weighted means; qualification is still decided per market slice only.
@@ -234,6 +257,6 @@ function pairedStandardBands(snapshots,grades){
  }
  return {researchOnly:true,modelApproved:false,selection:"earliest timely same-snapshot V3/V5 per offer threshold and event clock; rank absolute probability distance from 0.5 within Pacific game slate and exact revision/platform/sport/market; ceil quota, stable offer tie-break; outcomes never select rows",comparison:"all four directions on identical independently decided selections with verified available Standard sides and pregame historical baseline; missing grades/side evidence remain held; Wilson intervals descriptive, not slate-clustered qualification",groups:out};
 }
-module.exports={evaluate,rollup,GATES,ece,clusteredDiff,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
+module.exports={evaluate,statedPayout,rollup,GATES,ece,clusteredDiff,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
 
 

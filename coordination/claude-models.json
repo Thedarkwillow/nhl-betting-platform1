@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-31T09:17:46Z",
+  "updatedAt": "2026-12-31T12:46:06Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -641,7 +641,7 @@
         "docs/development-reports/2026-12-22-early-line-edge.md (correction note only)"
       ],
       "note": "Corrects the Dec 22 early-line report: Underdog 'balanced' lines with changed payouts were counted as Standard. The 71% NHL strong-lean figure is 68.7% at an average 0.75x, 51.4% after payouts (read-only run 51923471867). NHL Standard opening-line rule fixed for games from 2026-12-27: frozen V1, at least 10 points from 50%, first line seen without a polling gap, neutral payout. Do not change it midway.",
-      "next": "Open to the scheduled Models task: plan step 1, payout-adjusted hit rate as an informational field per Underdog slice in the qualification report (gate unchanged). Around mid-January rerun the preview for the fixed NHL rule once 300 picks over 15 slates are graded. No jobs are running."
+      "next": "2026-12-31T12:46:06Z: step 1 implemented (offeredPayout per slice, claim QUALIFICATION-OFFERED-PAYOUT). Around mid-January rerun the preview for the fixed NHL rule once 300 picks over 15 slates are graded. No jobs are running."
     },
     {
       "task": "EARLY-LINE-WATCH / EARLY-LINE-PICKS",
@@ -902,7 +902,7 @@
     },
     {
       "task": "RP-PENDING-BACKLOG-128 / NOT-OVERDUE-CLOCK-DETAIL",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-31T09:17:46Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-c4ah2o",
@@ -912,7 +912,25 @@
         "test/pending-backlog.test.cjs"
       ],
       "note": "Handoff cg-20261231-not-overdue-clock-detail. Adds counts only; the future_event bucket, the 6-hour rule, grading and recovery are unchanged.",
-      "next": "The first paper-grade run on merged code publishes notOverdueClockDetail in data/pending-backlog.json, with totals equal to byReason.future_event. Then release."
+      "next": "Accepted (#1805): the 2026-12-31T11:30Z backlog report has notOverdueClockDetail, 16,620 future_scheduled_start, equal to byReason.future_event. No open work.",
+      "releasedAt": "2026-12-31T12:46:06Z"
+    },
+    {
+      "task": "SELLABLE-HIT-RATE-PLAN step 1 / QUALIFICATION-OFFERED-PAYOUT",
+      "status": "active",
+      "claimedAt": "2026-12-31T12:46:06Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-ksdqof",
+      "paths": [
+        "src/model-qualification.cjs",
+        "src/qualification-public-report.cjs",
+        "scripts/report-model-qualification.cjs",
+        "scripts/publish-paper-grade-performance.cjs",
+        "test/model-qualification.test.cjs",
+        "test/publish-paper-grade-performance.test.cjs"
+      ],
+      "note": "Informational field only. The gate, its thresholds, frozen models and forecasts are unchanged. Read-only real-archive run 52963338034: every offered Underdog lean had a stated price.",
+      "next": "The first paper-grade run on merged code publishes offeredPayout on every Underdog slice. Then release."
     }
   ],
   "handoffs": [
@@ -1471,31 +1489,34 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-31T09:17:46Z",
-    "task": "Split not-overdue backlog rows by start clock",
+    "at": "2026-12-31T12:46:06Z",
+    "task": "Payout-adjusted hit rate for Underdog slices",
     "paths": [
-      "src/pending-backlog.cjs",
-      "scripts/report-pending-backlog.cjs",
-      "test/pending-backlog.test.cjs",
+      "src/model-qualification.cjs",
+      "src/qualification-public-report.cjs",
+      "scripts/report-model-qualification.cjs",
+      "scripts/publish-paper-grade-performance.cjs",
+      "test/model-qualification.test.cjs",
+      "test/publish-paper-grade-performance.test.cjs",
       "docs/development-reports/2026-12-31-claude-models.md"
     ],
-    "branch": "claude/project-thread-c4ah2o",
-    "lastVerified": "Local backlog tests pass. #1799 accepted in production.",
+    "branch": "claude/project-thread-ksdqof",
+    "lastVerified": "Read-only run 52963338034 on the real archive: 112 qualified slices, 0 unpriced leans, public copy 6.14 MB. #1805 accepted.",
     "running": [],
-    "nextSafeStep": "Read notOverdueClockDetail in the first backlog report on merged code. Then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present.",
+    "nextSafeStep": "Read offeredPayout in the first qualification report on merged code. Then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present.",
     "previous": {
-      "at": "2026-12-31T06:24:57Z",
-      "task": "Participation step out of memory",
+      "at": "2026-12-31T09:17:46Z",
+      "task": "Split not-overdue backlog rows by start clock",
       "paths": [
-        "scripts/resolve-pending-participation.cjs",
-        "test/resolve-pending-participation.test.cjs",
-        ".github/workflows/paper-grade-performance.yml",
+        "src/pending-backlog.cjs",
+        "scripts/report-pending-backlog.cjs",
+        "test/pending-backlog.test.cjs",
         "docs/development-reports/2026-12-31-claude-models.md"
       ],
-      "branch": "claude/project-thread-h55yce",
-      "lastVerified": "Read-only replay 52914756941 on the real archive with the default heap: 4 of 4 watchlist markets and 502 forecasts resolved, peak 3.1 of 4.3 GB.",
+      "branch": "claude/project-thread-c4ah2o",
+      "lastVerified": "Local backlog tests pass. #1799 accepted in production.",
       "running": [],
-      "nextSafeStep": "Read the participation step of the first paper-grade run on merged code. Then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present."
+      "nextSafeStep": "Read notOverdueClockDetail in the first backlog report on merged code. Then the 06 or 09 PT NBA freeze: shotZoneShadow attached and trackingShotZoneCoverage present."
     }
   }
 }

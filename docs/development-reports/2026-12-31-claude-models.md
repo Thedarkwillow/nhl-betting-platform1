@@ -148,3 +148,56 @@ Acceptance: the first paper-grade run on merged code publishes the new counts in
 - Qualification report at 08:28 UTC: 112 slices pass (110 on settled slates), 68 beat 50%, 0 calibrated.
 - Paper-grade report job: 61 of 90 minutes (run 52924434471).
 - Still open: the December 31 NBA freeze (shot-zone evidence and `trackingShotZoneCoverage`), and #1729 after the next NFL game.
+
+---
+
+# 12:15 UTC run: Underdog hit rates with their payout
+
+Step 1 of `2026-12-26-sellable-hit-rate-plan.md`. Underdog alternate lines often pay less than 1x, so their hit rate alone says little.
+
+## Change
+
+Every slice of the qualification report now has `offeredPayout`, for information only. The gate does not read it.
+
+| Slice | Value |
+| --- | --- |
+| Underdog | hit rate of the offered lean, average stated multiplier, and hit rate times multiplier. A 95% interval over slates is added from 300 rows and 10 slates |
+| PrizePicks Goblin and Demon | `unknown`: PrizePicks states no payout |
+| PrizePicks Standard, Odds API lines | none |
+
+The multiplier is the one frozen with the offer for the side the model leans to. An offer without a price is counted as unpriced, never taken as 1x.
+
+## Evidence
+
+Read-only run 52963338034 on the real archive with the production memory limit, writes kept in memory: 3,891 slices and 112 qualified, the
+same as the published report of 11:56 UTC. No offered Underdog lean was unpriced, and no Standard line paid other than 1x.
+
+V1, qualified alternate lines, against a break-even of about 53.5% (the lowest Underdog figure in the plan):
+
+| Market | Picks | Hit rate | Average multiplier | After payout | 95% interval |
+| --- | --- | --- | --- | --- | --- |
+| NHL assists | 2,690 | 68.2% | 0.75 | 50.7% | 49.1-52.4% |
+| NHL points | 2,345 | 59.2% | 0.85 | 49.4% | 47.7-51.9% |
+| NHL shots on goal | 2,270 | 57.1% | 0.88 | 49.8% | 47.6-52.1% |
+| NBA threes made | 1,950 | 59.5% | 0.85 | 50.2% | 47.9-52.8% |
+| NBA steals | 838 | 56.7% | 0.82 | 46.5% | 43.8-49.5% |
+
+**None of these is worth playing after the payout, although all pass the gate.** The gate measures probability accuracy, not profit.
+
+Among Standard lines, V1 on NFL kicking points hit 61.2% of 371 (95% 54.9-70.8%, 11 slates). It does not pass the gate, and it is the best of
+dozens of slices looked at, so it is a lead to test on new games, not a result.
+
+## Limits
+
+- The public report passed its size target, so repeated calibration values now sit once in `calibrationResearch.sharedSliceValues`. It is 6.14 MB
+  of 7, with two trimming stages left.
+- Acceptance: the first paper-grade run on merged code publishes `offeredPayout`.
+
+## Also accepted
+
+- #1805: the 11:30 UTC backlog report has `notOverdueClockDetail`: 16,620 pending, all with a scheduled start still ahead.
+
+## State
+
+- Qualification report at 11:56 UTC: 112 slices pass (110 on settled slates), 68 beat 50%, 0 calibrated.
+- Still open: the December 31 NBA freeze (shot-zone evidence and `trackingShotZoneCoverage`), and #1729 after the next NFL game.

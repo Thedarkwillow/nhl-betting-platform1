@@ -1,6 +1,6 @@
 "use strict";
 const {archiveFrom,immutable,sha}=require("./morning-board-identity-join.cjs");
-const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs");
+const {ROOT,readDocs,nflSeason}=require("./build-current-prop-nfl-rush-context.cjs");
 const {build}=require("./build-current-prop-identity-context.cjs");
 const {kickoff}=require("./collect-nfl-nws-weather.cjs");
 const {parseCsv}=require("../src/nhl-approved-source-adapters.cjs");
@@ -49,7 +49,7 @@ function scriptRows(raw,documents,events,at){
 const min=Math.min;
 async function collect(a,{clock=now,schedule=async()=>(await exec("curl",["-fsS","--max-time","25","--max-filesize","4000000",
  "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"],{maxBuffer:4100000,encoding:"buffer"})).stdout,
- sources=at=>({documents:readDocs(ROOT,[+at.slice(0,4)-1,+at.slice(0,4)],{notAfter:at,allowMissing:true}),events:build(ROOT,at).events})}={}){
+ sources=at=>({documents:readDocs(ROOT,[nflSeason(at)-1,nflSeason(at)],{notAfter:at,allowMissing:true}),events:build(ROOT,at).events})}={}){
  const t=clock(),base=day(t);if(await a.read(base+"/receipt.json",{missingOk:true}))return {status:"existing_rush_script_packet"};
  const raw=await schedule(),{documents,events}=sources(t),rows=scriptRows(raw,documents,events,t);
  if(!rows.length)return {status:"no_eligible_pregame_rush_script_matches",games:0};

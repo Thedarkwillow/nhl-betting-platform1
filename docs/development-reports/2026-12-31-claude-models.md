@@ -282,3 +282,66 @@ interval, and the verdict needs 300 picks over 15 slates, so mid-January at the 
 - Backlog at 17:19 UTC: 16,620, all NFL games that have not started.
 - Red runs of the last day: Neon intake (free-plan limit until January 1) and two Goblin record runs before the December 31 fix; later record runs passed.
 - Still open: #1729 after the next NFL game.
+
+---
+
+# 21:15 UTC run: New Year bug in NFL history, and kicking points in V5
+
+## New Year bug (#1826)
+
+The shared history reader took the active NFL season from the calendar year. From January 1, 00:00 PT it would have treated 2026 as an older season,
+and older seasons are read only when complete. All 2026 results would have left every NFL forecast and NFL grading until the season ends on January 10.
+
+| Cutoff | NFL rows before | NFL rows after |
+| --- | --- | --- |
+| 2026-12-31 20:00 UTC | 259,830 | 259,830 |
+| 2027-01-01 13:00 UTC | 133,718, none from 2026 | 259,830 |
+
+`nflSeason(at)` in `scripts/build-current-prop-nfl-rush-context.cjs` names a season after the year it starts in. `history()`, `readDocs`, the rush-script
+reader and the two weekly NFL history scripts use it. The full local suite passes, also with the clock set to January 3. That clock run found no other
+failure, but it only covers what the tests exercise.
+
+## NFL stats refresh refused (files claimed by chatgpt)
+
+Run 53035148609 at 20:48 UTC kept the older NFL archive: `priorPlayerGameMissing: 5`. The weekly team-yards step then failed with
+`native_health_unverified`. I compared the archive with today's nflverse file:
+
+- The five rows are players without any recorded statistic (2026_01_BUF_HOU 00-0040192, 2026_04_DAL_HOU 00-0037561, 2026_05_IND_PIT 00-0037336,
+  2026_07_NYG_HOU 00-0038127, 2026_07_GB_DET 00-0039408). nflverse removed them. Nine rows were added and 14 target counts changed by one.
+- This looks like a normal source correction, so every later refresh would also be refused and no Week 17 game would settle.
+- From January 1, 00:00 UTC the same calendar-year mistake switches this guard off for season 2026, so tonight's 22:42 PT refresh should pass by
+  accident, without the protection. Fixing only the year would bring the block back.
+- Handoff `cm-20261231-nfl-native-guard` gives both changes. That file was not edited here.
+
+## Kicking points in V5
+
+Handoff cg-20261231-kicking-point-workload: kicking points had no workload, because field goals and extra points are two workloads.
+V5 now has a research factor, `kickingRecordedOpportunity`. It uses the four counts of the same verified game, requires `3 x FGM + PATM` to equal
+the result, and leaves out a game with a missing or conflicting count. Expected attempts and the share made are pulled toward the league average.
+V1 to V4, frozen rows and `workloadRows` are unchanged. Its weight is 0 until the normal V5 fitting confirms one.
+
+Walk-forward check on archived games at lines 5.5, 6.5, 7.5 and 8.5 (Brier score, lower is better):
+
+| Season | Rows | Kicker's own last 20 | Attempt trend (rejected) | New factor | League average only |
+| --- | --- | --- | --- | --- | --- |
+| 2023 | 1,000 | 0.2572 | 0.2583 | 0.2414 | 0.2398 |
+| 2024 | 1,692 | 0.2391 | 0.2448 | 0.2342 | 0.2374 |
+| 2025 | 1,516 | 0.2391 | 0.2407 | 0.2331 | 0.2354 |
+| 2026 | 1,524 | 0.2435 | 0.2472 | 0.2380 | 0.2368 |
+
+- The four lines share games, so there are a quarter as many independent results as rows.
+- The gain is mostly from not trusting one kicker's short history. Against the league average alone the factor is better in two seasons and worse in two.
+- The archive was collected later than the games, so the check assumed results were known four hours after kickoff.
+- The lines are not posted lines. This says nothing about beating a sportsbook or a payout.
+- 28 of 34 kickers with a game since December 20 have enough games for the factor. Real offer counts come from the next V5 report.
+
+## Accepted
+
+- NHL opening-line rule: first run on main 53021215948 reports 132 picks, 63.6%, collecting, the same as the branch run. Claim released.
+
+## State
+
+- Backlog at 20:16 UTC: 16,620, all games that have not started.
+- Red runs since the last entry: the NFL refresh above and Neon intake (free-plan limit until January 1).
+- Next: confirm that the first January 1 freeze and grade use 2026 NFL games, that the NFL refresh is `observed` again, and that
+  `kickingRecordedOpportunity` appears in the V5 report. #1729 after the BAL at CIN game.

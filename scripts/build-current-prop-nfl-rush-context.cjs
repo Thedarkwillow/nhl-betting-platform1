@@ -15,18 +15,25 @@ function accept(d,y){
  d.attribution?.licenseUrl==="https://creativecommons.org/licenses/by/4.0/"&&
  iso(d.observedAt)&&Array.isArray(d.games)&&Array.isArray(d.playerRows);
 }
+// An NFL season is named after the year it starts in and its regular season ends in January, so from January to July the
+// active season is last year's. A calendar year used here dropped the unfinished season from every reader on January 1.
+function nflSeason(at){
+ const t=Date.parse(at);if(!Number.isFinite(t))throw Error("Invalid NFL season clock.");
+ const [y,m]=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit"}).format(t).split("-").map(Number);
+ return m>=8?y:y-1;
+}
 // cache (optional Map): parsed files keyed by path, size and mtime, for callers that read the same seasons repeatedly
 // at different cutoffs. Selection by cutoff below is unchanged; cached docs must be treated as read-only.
 function readDocs(root,years,{notAfter=null,allowMissing=false,cache=null}={}){
  if(notAfter!==null&&!iso(notAfter))throw Error("Invalid archive cutoff.");
- const dir=path.join(root,DIR),m=new Map();
+ const dir=path.join(root,DIR),m=new Map(),active=Math.min(years.at(-1),nflSeason(notAfter??new Date().toISOString()));
  for(const item of fs.readdirSync(dir)){
   if(!/^[a-f0-9]{64}\.json$/.test(item))continue;
   const file=path.join(dir,item),st=cache?fs.statSync(file):null,ck=cache?[file,st.size,st.mtimeMs].join("|"):null;
   let d=cache?.get(ck);
   if(d===undefined){const b=fs.readFileSync(file);d=hash(b)===item.slice(0,64)?JSON.parse(b):null;cache?.set(ck,d);}
   if(d===null)continue;if(!years.includes(d.season)||!accept(d,d.season)||(notAfter!==null&&Date.parse(d.observedAt)>Date.parse(notAfter)))continue;
-  const older=d.season!==years.at(-1);
+  const older=d.season<active;
   if(older&&d.completeHistoricalSeason!==true)continue;
   if(!m.has(d.season)||Date.parse(d.observedAt)>Date.parse(m.get(d.season).doc.observedAt))
    m.set(d.season,{doc:d,digest:item.slice(0,64)});
@@ -105,4 +112,4 @@ function main(target){
   paidRequests:0,originalOfferVerification:false}));
 }
 if(require.main===module)main(process.argv[2]);
-module.exports={readDocs,project,ROOT};
+module.exports={readDocs,project,ROOT,nflSeason};

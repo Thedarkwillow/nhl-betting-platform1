@@ -67,6 +67,47 @@ function workloadProjection(rs,g){
  },{decay:8,minimum:8});
  return prob?{probability:prob.higher,projected,unit,rows:positive.length}:null;
 }
+// Kicking points have two workloads, field goal and extra point attempts, so the single-unit projection above cannot hold
+// them. The four counts of a game are separate markets of the same native row: identity, clocks and arithmetic must all
+// agree, and a game with a missing or conflicting count is left out, never read as zero.
+const KICKS=[["fg_attempts","fg_att"],["fg_made","fg_att"],["pat_attempts","pat_att"],["pat_made","pat_att"]];
+const count=x=>Number.isSafeInteger(x)&&x>=0;
+function kickingGame(r,idx){
+ const x=KICKS.map(([m])=>idx.get(key("NFL",m,String(r.playerId)))?.get(String(r.eventId))??null);
+ if(!x.every((q,i)=>q&&q.officialFinal===true&&q.disposition!=="verified_void"&&q.startAt===r.startAt&&q.availableAt===r.availableAt&&
+  q.team===r.team&&q.opponent===r.opponent&&q.workload?.unit===KICKS[i][1]&&count(q.value)))return null;
+ const [fga,fgm,pata,patm]=x.map(q=>q.value);
+ if(x[0].workload.value!==fga||x[1].workload.value!==fga||x[2].workload.value!==pata||x[3].workload.value!==pata||
+  fgm>fga||patm>pata||fga+pata===0||r.value!==3*fgm+patm)return null;
+ return {r,fga,fgm,pata,patm};
+}
+const leagueKicks=new WeakMap();
+function leagueKickingAverages(g,idx){
+ let c=leagueKicks.get(idx);
+ if(!c){c={games:[],byClock:new Map()};leagueKicks.set(idx,c);
+  for(const [k,m] of idx){const [sport,market]=JSON.parse(k);if(sport==="NFL"&&market==="kicking_points")for(const r of m.values()){const x=r&&kickingGame(r,idx);if(x)c.games.push(x);}}}
+ const id=key(g.asOf,String(g.eventId));
+ if(!c.byClock.has(id)){const xs=c.games.filter(x=>valid(x.r,g));
+  if(c.byClock.size>=5000)c.byClock.clear();
+  c.byClock.set(id,xs.length>=100?Object.fromEntries(["fga","fgm","pata","patm"].map(k=>[k,mean(xs.map(x=>x[k]))])):null);}
+ return c.byClock.get(id);
+}
+const poisson=(m,n)=>{const p=[Math.exp(-m)];for(let i=1;i<=n;i++)p[i]=p[i-1]*m/i;return p;};
+// Expected attempts of each kind and the share made, both pulled toward the league average (8 games, 20 kicks), then
+// 3 x field goals + extra points. A short-term attempt trend was tried and rejected: it was worse in all of 2023-2026.
+function kickingProjection(g,idx,rs){
+ const team=canonicalTeam("NFL",g.team);if(g.sport!=="NFL"||g.market!=="kicking_points"||!team||!finite(g.line))return null;
+ const games=rs.filter(r=>canonicalTeam("NFL",r.team)===team).map(r=>kickingGame(r,idx)).filter(Boolean).slice(0,20);
+ if(games.length<8)return null;
+ const league=leagueKickingAverages(g,idx);if(!league||!(league.fga>0&&league.pata>0))return null;
+ const sum=k=>games.reduce((n,x)=>n+x[k],0),attempts=k=>(sum(k)+8*league[k])/(games.length+8);
+ const made=(m,a)=>(sum(m)+20*league[m]/league[a])/(sum(a)+20);
+ const fieldGoalAttempts=attempts("fga"),extraPointAttempts=attempts("pata");
+ const fg=poisson(fieldGoalAttempts*made("fgm","fga"),12),xp=poisson(extraPointAttempts*made("patm","pata"),16);
+ let higher=0,lower=0;
+ for(const [i,a] of fg.entries())for(const [j,b] of xp.entries()){const v=3*i+j;if(v>g.line)higher+=a*b;else if(v<g.line)lower+=a*b;}
+ return higher+lower>0?{probability:higher/(higher+lower),fieldGoalAttempts,extraPointAttempts,rows:games.length}:null;
+}
 // Historical role-match analogs use the trailing workload available BEFORE
 // each analog game, never the analog's realized minutes, attempts or targets.
 function roleAnalogs(rs,g){
@@ -253,6 +294,7 @@ function inputs(g,idx,contexts){
  }
  const projected=workloadProjection(rs,g);
  if(projected){add("projectedRecordedOpportunity",projected.probability);add("positionSpecificOpportunityDefense",positionDefense(g,idx,projected,rs));}
+ add("kickingRecordedOpportunity",kickingProjection(g,idx,rs)?.probability);
  add("positionGameDefense",positionGameDefense(g,idx,rs));
  add("historicalRoleAnalogs",roleAnalogs(rs,g));
  add("historicalRecordedShortRest",shortRest(g,idx,rs));
@@ -351,4 +393,4 @@ function positionDefenseReason(g,idx){
  const why={};if(positionDefense(g,idx,workloadProjection(rs,g),rs)!==null||positionGameDefense(g,idx,rs,why)!==null)return null;
  return why.reason??"other";
 }
-module.exports={conditionsOf,nhlPowerPlayMarkets,powerPlayReason,positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,roleAnalogs,shortRest,pairDependence,correlationReport};
+module.exports={conditionsOf,nhlPowerPlayMarkets,powerPlayReason,positionDefenseReason,attach,inputs,profile,prior,distribution,workloadProjection,kickingProjection,roleAnalogs,shortRest,pairDependence,correlationReport};

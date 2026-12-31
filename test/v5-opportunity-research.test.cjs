@@ -110,3 +110,24 @@ test("NHL power-play trend needs ten verified splits known by the clock and a re
  a.equal(get(hist(5,5)),undefined);a.equal(get(hist(240,60,day(21))),undefined);
  a.equal(get(hist(240,60).map((r,i)=>i<10?{...r,special:undefined}:r)),undefined);
 });
+test("kicking points use field goal and extra point attempts of the same verified game, at weight zero until validated",()=>{
+ const make=(player,team,n,edit=x=>x)=>Array.from({length:n},(_,i)=>{const fga=1+i%3,fgm=i%4?fga:fga-1,pata=i%5,patm=pata;
+  const base={sport:"NFL",team,opponent:"BUF",playerId:player,eventId:"k"+player+i,startAt:new Date(Date.UTC(2026,8,1+i*4)).toISOString(),availableAt:new Date(Date.UTC(2026,8,2+i*4)).toISOString(),officialFinal:true};
+  return edit([["fg_attempts",fga,"fg_att",fga],["fg_made",fgm,"fg_att",fga],["pat_attempts",pata,"pat_att",pata],["pat_made",patm,"pat_att",pata],["kicking_points",3*fgm+patm,null,null]].map(([market,value,unit,w])=>({...base,market,value,workload:unit?{unit,value:w}:null})),i);}).flat();
+ const league=Array.from({length:8},(_,i)=>make("q"+i,"MIA",14)).flat(),offer={...g,sport:"NFL",market:"kicking_points",playerId:"p",team:"KC",opponent:"BUF",line:7.5};
+ const run=(rows,o=offer)=>{const idx=A.historyIndex(rows);return {p:O.kickingProjection(o,idx,O.prior(o,idx)),x:A.inputs(o,{},idx)};};
+ const own=make("p","KC",12),full=run([...league,...own]);
+ a.equal(full.p.rows,12);a.equal(full.x.kickingRecordedOpportunity,full.p.probability);a.ok(full.p.probability>0&&full.p.probability<1);
+ a.ok(run([...league,...own],{...offer,line:4.5}).p.probability>full.p.probability);
+ a.equal(full.x.projectedRecordedOpportunity,undefined);
+ // Too little league or own evidence, another team, or another market gives nothing.
+ a.equal(run(own).p,null);a.equal(run([...league,...make("p","KC",7)]).p,null);a.equal(run([...league,...own],{...offer,team:"DEN"}).p,null);
+ a.equal(run([...league,...own],{...offer,market:"fg_made"}).x.kickingRecordedOpportunity,undefined);
+ // A missing, late or contradictory count removes that game only.
+ for(const bad of [rs=>rs.filter(r=>r.market!=="pat_attempts"),rs=>rs.map(r=>r.market==="fg_attempts"?{...r,availableAt:day(1)}:r),rs=>rs.map(r=>r.market==="kicking_points"?{...r,value:r.value+1}:r),rs=>rs.map(r=>r.market==="pat_made"?{...r,value:r.value+9}:r)])
+  a.equal(run([...league,...make("p","KC",12,(rs,i)=>i===5?bad(rs):rs)]).p.rows,11);
+ // Results known after the offer change nothing, for the kicker or the league average.
+ const late=make("p","KC",12).concat(make("z","MIA",30)).map(r=>({...r,eventId:"late"+r.eventId,startAt:day(19),availableAt:day(21)}));
+ a.deepEqual(run([...league,...own,...late]).p,full.p);
+ const V=A.fit([],"x",Infinity);a.equal(A.apply(.5,offer,full.x,V),.5);
+});

@@ -58,3 +58,11 @@
 - Props intakes that executed wrote `props_written_staging`, quarantine `{}`. Today's morning snapshot 53160846795 finished 16:58Z inside the protected window, so intakes skipped as designed; the next successful paper-grade trigger ingests it.
 - Neon staging read-only SQL 18:50Z: **835,452,928 bytes**; props 2,988,162 live rows (57 snapshot documents, latest Dec 31 18:51Z); sports_stats 294,528; sportsbook_quotes 186,660; esports_stats 19,763; esports_archive 630; esports 0. Roughly 8 days of headroom at ~2 documents/day; retention needs Willow's decision.
 - Lane file left as the project thread's checkpoint (active NEON-TRANSFER-QUOTA claim).
+
+## 19:30Z (11:30 PT) follow-up from the Dec 22 retention reminder
+- Read-only SQL works. Staging is 797 MiB (835 MB). `data_transfer_bytes` for January is 1.2 MB so far, so loading rows is not what uses the transfer allowance.
+- R001 dry run, repeated: 133,381 of 2,263,179 predictions are redundant (about 6%, so roughly 22 MB of the 373 MB table). **R001 was not applied.** The project thread's active NEON-TRANSFER-QUOTA claim holds it, and auto mode also blocked the delete.
+- **New, M001 (read-only):** 68,959 of 174,429 Odds API DFS quotes (40%) at 09 AM are identical to the same event's 06 AM quote. That is roughly 46 MB of the 116 MB table. The family was last loaded for capture date 2026-12-17, so a change-only rule saves little unless that intake resumes.
+- Sizes: props.predictions 373 MB (index 155 MB), odds_api_dfs_quotes 116 MB, props.grades 84 MB, props.offers 78 MB, qualification_slices 20 MB.
+- Going-forward change-only predictions (`ci-20261222-props-change-only`): ChatGPT has acknowledged it, but no change has merged.
+- Conclusion for the owner: at about 11 MB per snapshot document, R001 frees roughly 2 days of growth. Staying under 1 GiB needs a larger decision, such as dropping indexes or moving older predictions out of Neon, or a plan change.

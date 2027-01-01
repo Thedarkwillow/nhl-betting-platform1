@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T18:30:19Z",
+  "updatedAt": "2027-01-01T19:37:22Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1075,8 +1075,8 @@
         ".github/workflows/nfl-postseason-history.yml",
         "test/nfl-postseason.test.cjs",
         "test/test_nfl_postseason_history.py",
-    "scripts/morning-nfl-weather-paper.cjs (game type only)",
-    "test/morning-nfl-weather-paper.test.cjs",
+        "scripts/morning-nfl-weather-paper.cjs (game type only)",
+        "test/morning-nfl-weather-paper.test.cjs",
         "scripts/build-current-prop-nfl-rush-context.cjs (playoff merge in readDocs only)",
         "scripts/morning-paper-research.cjs (neutral-site venue only)",
         "scripts/evaluate-model-challengers.cjs (readGrades playoff filter only)",
@@ -1087,6 +1087,23 @@
       ],
       "note": "Playoff games go to their own archive, so chatgpt's regular-season collector, its 272-game check and its claimed paths are untouched. No frozen model, forecast or gate change.",
       "next": "Accept in three steps: the collector runs green on main (no_playoff_games_published until the bracket is known, about January 11); the first wild-card board gets NFL forecasts; the first wild-card grades settle and appear under postseason in data/model-qualification.json."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-04 / STANDARD-ROLE-SHAPE",
+      "status": "active",
+      "claimedAt": "2027-01-01T19:37:22Z",
+      "owner": "claude-models (project thread, Willow's request 2027-01-01 19:28Z: fix Standard accuracy and calibration, NFL first)",
+      "branch": "claude/project-thread-teyrlc",
+      "paths": [
+        "src/role-shape-model.cjs",
+        "scripts/evaluate-role-shape-model.cjs",
+        "test/role-shape-model.test.cjs",
+        ".github/workflows/role-shape-evaluation.yml",
+        "scripts/preview/early-line-edge.cjs (export load only)",
+        "docs/development-reports/2027-01-01-standard-role-shape.md"
+      ],
+      "note": "Research challenger only. Frozen V1-V4, V5, snapshot scoring and the qualification gate are not edited.",
+      "checkpoint": "Finding: V1/V2 use a symmetric curve centred on the average above 15, so NFL yardage leans Higher too often. Replay run 53188749571 (six jobs, read-only, logs only) tests the repair on real graded lines. Next safe step: read its slice lines; if it was lost, dispatch role-shape-evaluation.yml again. Nothing is released yet."
     }
   ],
   "handoffs": [

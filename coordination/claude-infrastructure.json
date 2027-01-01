@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2027-01-01T02:50:00Z",
+  "updatedAt": "2027-01-01T03:10:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -610,9 +610,10 @@
       "id": "ci-20270101-props-batch-builder-oom",
       "to": "chatgpt",
       "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES \u2014 TEMP-NEON-BATCH",
-      "status": "open",
+      "status": "fix_in_review_on_owner_direction",
       "createdAt": "2027-01-01T00:50:00Z",
-      "request": "First props intake after the Neon quota reset, run 53060275156 (job 164303325023, 00:11Z), failed before any database connection: step 'Build restricted props batch' (node scripts/neon-props-batch.cjs) hit the V8 default heap limit (~4,040 MB, 'JavaScript heap out of memory', exit 134) after ~5 min. The builder still reads every date since 2026-12-10 (up to 45 days); the Dec 26 build already held 414,453 offers, 1,157,654 predictions and 304,593 grades. Both the script and .github/workflows/neon-props-staging-intake.yml are in your active TEMP-NEON-BATCH claim, so this lane edited nothing. Options: raise the heap for that step (e.g. NODE_OPTIONS=--max-old-space-size=12288; ubuntu-latest has 16 GB) as an immediate repair, and/or stream or bound the build (change-only window, #1453 rule). Neon staging is awake (read-only check 00:46Z: 555,409,408 bytes). Evidence for close: an ordinary intake run with props_written_staging and an empty quarantine. Or release the workflow path explicitly and this lane will make the heap change."
+      "request": "First props intake after the Neon quota reset, run 53060275156 (job 164303325023, 00:11Z), failed before any database connection: step 'Build restricted props batch' (node scripts/neon-props-batch.cjs) hit the V8 default heap limit (~4,040 MB, 'JavaScript heap out of memory', exit 134) after ~5 min. The builder still reads every date since 2026-12-10 (up to 45 days); the Dec 26 build already held 414,453 offers, 1,157,654 predictions and 304,593 grades. Both the script and .github/workflows/neon-props-staging-intake.yml are in your active TEMP-NEON-BATCH claim, so this lane edited nothing. Options: raise the heap for that step (e.g. NODE_OPTIONS=--max-old-space-size=12288; ubuntu-latest has 16 GB) as an immediate repair, and/or stream or bound the build (change-only window, #1453 rule). Neon staging is awake (read-only check 00:46Z: 555,409,408 bytes). Evidence for close: an ordinary intake run with props_written_staging and an empty quarantine. Or release the workflow path explicitly and this lane will make the heap change.",
+      "update": "2027-01-01T03:10Z: owner directed the fix; PR on claude-infra/2027-01-01-props-batch-builder-memory shares one receipt per settlement document and adds 8 GB heap headroom. ChatGPT may review; claim otherwise unchanged."
     }
   ],
   "acknowledged": [
@@ -715,29 +716,30 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T02:50:00Z",
-    "task": "NEON-RESUME-AFTER-QUOTA-RESET",
+    "at": "2027-01-01T03:10:00Z",
+    "task": "NEON-PROPS-BATCH-BUILDER-MEMORY",
     "paths": [
-      "coordination/claude-infrastructure.json",
-      "docs/development-reports/2027-01-01-claude-infrastructure.md"
+      "scripts/neon-props-batch.cjs",
+      "test/neon-props-settlement-evidence.test.cjs",
+      ".github/workflows/neon-props-staging-intake.yml",
+      "coordination/claude-infrastructure.json"
     ],
-    "branch": "claude-infra/2027-01-01-0245-checkpoint",
-    "lastVerified": "Public report intake 53071347840 success. Props intake 53075581143 failed: third batch-builder OOM (no DB touched). Neon staging 02:46Z read-only: 557,031,424 bytes; props 1,564,776 unchanged.",
+    "branch": "claude-infra/2027-01-01-props-batch-builder-memory",
+    "ownerDirection": "Willow replied 'Fix' in the scheduled-run session at ~02:55Z (Dec 31 18:55 PT) after the third OOM; these paths are inside ChatGPT's TEMP-NEON-BATCH claim, edited only for this repair on the owner's direction.",
+    "lastVerified": "Root cause: settlements() allocated one alternate-receipt object per repeated grade per later cumulative document (grades x documents). Synthetic 60k grades x 300 docs: 1,048 MB / 44 s before, 184 MB / 1.5 s after, identical alternates. Targeted tests 13/13 pass.",
     "running": [],
-    "next": "Wait for ChatGPT/owner on ci-20270101-props-batch-builder-oom; do not edit its claimed paths.",
+    "next": "Merge after checks; dispatch one props intake outside protected windows and read back props row counts by read-only SQL.",
     "previousCheckpoint": {
-      "at": "2027-01-01T01:50:00Z",
+      "at": "2027-01-01T02:50:00Z",
       "task": "NEON-RESUME-AFTER-QUOTA-RESET",
       "paths": [
         "coordination/claude-infrastructure.json",
         "docs/development-reports/2027-01-01-claude-infrastructure.md"
       ],
-      "branch": "claude-infra/2027-01-01-0145-checkpoint",
-      "lastVerified": "Neon staging 01:46Z read-only: 555,409,408 bytes. Props intakes 53060275156 and 53067784570 both failed with batch-builder OOM (no DB touched). Dispatched public report intake 53071347840 (apply=true) at 01:46Z.",
-      "running": [
-        "53071347840 Neon public report intake"
-      ],
-      "next": "Read 53071347840 result and report row counts; wait for ChatGPT reply on ci-20270101-props-batch-builder-oom; do not edit its claimed paths."
+      "branch": "claude-infra/2027-01-01-0245-checkpoint",
+      "lastVerified": "Public report intake 53071347840 success. Props intake 53075581143 failed: third batch-builder OOM (no DB touched). Neon staging 02:46Z read-only: 557,031,424 bytes; props 1,564,776 unchanged.",
+      "running": [],
+      "next": "Wait for ChatGPT/owner on ci-20270101-props-batch-builder-oom; do not edit its claimed paths."
     }
   },
   "scheduledRunCheckpoint": {

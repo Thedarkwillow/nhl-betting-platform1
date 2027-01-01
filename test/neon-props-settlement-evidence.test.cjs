@@ -28,3 +28,14 @@ test("reread original receipt only for the exact same grade identity and value",
  a.equal(batch.counts.grades,1);
  a.deepEqual(batch.documents[0].grades[0].alternate_evidence,[{settlement_r2_key:prefix+date+"-intraday-2000.json",settlement_sha256:hash(old),graded_at:clock}]);
 });
+test("rows repeated across cumulative documents share one receipt per document and are not duplicated",async()=>{
+ const g2={...grade,offerId:"fixture-2"},many=(at,gs)=>Buffer.from(JSON.stringify({kind:"restricted_morning_paper_settlement_v1",generatedAt:at,grades:gs}));
+ const store=new Map([[prefix+date+".json",many("2026-12-13T10:00:00Z",[grade,g2])],
+  [prefix+date+"-intraday-2000.json",many(clock,[grade,g2,grade])],
+  [prefix+date+"-intraday-2030.json",many("2026-12-13T04:30:00Z",[grade,g2])]]);
+ const {by}=await settlements({read:async k=>store.get(k)},[date]);
+ const x=by.get(key).alternates,y=by.get(JSON.stringify([g2.platform,g2.offerId,g2.asOf])).alternates;
+ a.deepEqual(x.map(e=>e.key),[prefix+date+"-intraday-2000.json",prefix+date+"-intraday-2030.json"]);
+ a.deepEqual(y,x);
+ a.ok(x.every((e,i)=>e===y[i]&&Object.isFrozen(e)));
+});

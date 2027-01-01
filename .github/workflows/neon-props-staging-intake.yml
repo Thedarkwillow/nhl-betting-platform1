@@ -24,7 +24,7 @@ jobs:
   intake:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       # Scheduled chain applies only when the owner flag is set; a manual run applies only when also requested.
       APPLY: ${{ (github.event_name == 'workflow_run' || inputs.apply) && vars.PROPS_NEON_STAGING_WRITE_ENABLED == '1' }}

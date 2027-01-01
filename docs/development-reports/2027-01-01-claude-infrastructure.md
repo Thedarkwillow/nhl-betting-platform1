@@ -30,3 +30,9 @@
 - Root cause: cumulative daily settlement documents repeat every earlier grade, and `settlements()` allocated a new `{key,digest,at}` alternate receipt per repeated grade per later document (grades × documents) with a quadratic duplicate scan. Now one frozen receipt per document clock is shared; emitted `alternate_evidence` is unchanged. Build step gets `NODE_OPTIONS=--max-old-space-size=8192`.
 - Evidence: synthetic 60k grades × 300 documents, 1,048 MB / 44 s before vs 184 MB / 1.5 s after with identical alternates; PR CI audit, regression, build, test and offline all passed.
 - The lane file is left as the project thread's 03:02Z checkpoint (its NEON-TRANSFER-QUOTA claim asks scheduled runs not to edit it). Handoffs `ci-20270101-props-batch-builder-oom` and `ci-20270101-neon-props-batch-oom` stay open until an intake reaches `props_written_staging` with an empty quarantine.
+
+## 19:50 PT Dec 31 / 03:50Z: first intake after the memory fix
+
+- Props intake run 53082350316 (dispatched 03:29Z on `f6f227b8`) did not run out of memory, but the job hit its 15-minute timeout at 03:44Z while still in `read_settlements` (read_snapshots: 57 documents in 44 s). No database step ran; props rows are unchanged.
+- No earlier timing baseline exists: every run from Dec 22 until the reset was skipped by the quota hold.
+- Follow-up PR `claude-infra/2027-01-01-props-batch-progress`: a counts-only `read_settlements_progress` line per date (documents, keys, seconds, heap MB) and job `timeout-minutes` 15 → 45, so the next run either completes or shows where the time and memory go.

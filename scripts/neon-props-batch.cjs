@@ -17,9 +17,9 @@ const sameGrade=(a,b)=>DECIDED.has(a.outcome)&&a.outcome===b.outcome&&
  a.eventId!=null&&a.playerId!=null&&b.eventId!=null&&b.playerId!=null&&
  JSON.stringify([okKey(a),a.sport??null,a.market,a.line,String(a.eventId),String(a.playerId),a.startAt??null,a.actual??null])===
  JSON.stringify([okKey(b),b.sport??null,b.market,b.line,String(b.eventId),String(b.playerId),b.startAt??null,b.actual??null]);
-async function settlements(a,dates){
+async function settlements(a,dates,{onProgress=()=>{}}={}){
  // stats: counts-only per settlement document (archive key basename -> rows / decided), never row data.
- const by=new Map(),stats={};let docs=0;
+ const by=new Map(),stats={};let docs=0,started=Date.now();
  for(const d of dates){const intraday=Array.from({length:48},(_,h)=>SETTLE+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json");
   for(const key of [SETTLE+d+".json",SETTLE+d+"-recovery.json",...intraday]){const got=await readSettlement(a,key);if(!got)continue;
    const doc=got.doc;if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
@@ -40,6 +40,8 @@ async function settlements(a,dates){
     }
    }
   }
+  // Counts-only progress after each date, so a slow or memory-bound read shows where it stands.
+  onProgress({stage:"read_settlements_progress",date:d,settlementDocuments:docs,settlementKeys:by.size,seconds:Math.round((Date.now()-started)/1000),heapUsedMB:Math.round(process.memoryUsage().heapUsed/1e6)});
  }
  return {by,docs,stats};
 }
@@ -170,7 +172,7 @@ async function run(a,{now=()=>Date.now(),root=path.join(__dirname,".."),since="2
  try{
  const snaps=[];for(const d of dates)snaps.push(...await readSnapshots(a,d));
  done({snapshotDocuments:snaps.length});phase="read_settlements";
- const {by,docs,stats}=await settlements(a,[...dates,...[1,2,3].map(i=>dayClock(dt(dates[0]+"T12:00:00Z")+i*86400000).date)].filter((d,i,xs)=>xs.indexOf(d)===i));
+ const {by,docs,stats}=await settlements(a,[...dates,...[1,2,3].map(i=>dayClock(dt(dates[0]+"T12:00:00Z")+i*86400000).date)].filter((d,i,xs)=>xs.indexOf(d)===i),{onProgress:onStage});
  done({settlementDocuments:docs,settlementKeys:by.size});phase="read_qualification";
  const qraw=fs.readFileSync(path.join(root,"data/model-qualification.json"));
  done({qualificationBytes:qraw.length});phase="build_batch";

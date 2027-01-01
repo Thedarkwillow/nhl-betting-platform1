@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T06:18:30Z",
+  "updatedAt": "2027-01-01T12:17:29Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -997,7 +997,7 @@
         "docs/development-reports/2026-12-31-claude-models.md"
       ],
       "note": "Rows before January 1 are identical. No frozen model, forecast or gate change.",
-      "next": "Accept when the first January 1 NFL freeze and grade use 2026 games."
+      "next": "Grade half accepted 2027-01-01: the January 1 grades (runs 53118557576, 53125892985) matched 709 BAL at CIN rows to 2026 results. Early-line run 53131951700 froze 2026 NFL forecasts on January 1. Left: the first January 1 06:00 PT NFL freeze. Accept when the first January 1 NFL freeze and grade use 2026 games."
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / NFL-KICKING-POINT-WORKLOAD",
@@ -1045,6 +1045,22 @@
       ],
       "note": "Two report readers still used the calendar year as the NFL season. No model, forecast, grade or gate change.",
       "next": "Accept when the scorecard workflow (publish-nhl-nfl-model-scorecards.yml) publishes data/daily-grade-2027-01-01.json on January 2."
+    },
+    {
+      "task": "RP-EVAL-RUNTIME-TIMEOUTS / PART-UPLOAD-RETRY",
+      "status": "active",
+      "claimedAt": "2027-01-01T12:17:29Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-jfwafj",
+      "paths": [
+        ".github/workflows/tier-challenger-research.yml",
+        ".github/workflows/challenger-v3-evaluation.yml (artifact steps only)",
+        ".github/workflows/challenger-v4-evaluation.yml (artifact steps only)",
+        "test/eval-workflow-publish-hold.test.cjs",
+        "docs/development-reports/2027-01-01-claude-models.md"
+      ],
+      "note": "Tier run 53096194536 published nothing because one scored part lost its connection while the upload was finalized (ECONNRESET). Each scored part now retries its upload once. No model, forecast, grade or gate change.",
+      "next": "Accept when the next full tier, V3 and V4 reports publish on merged code. The retry itself only runs after another lost connection."
     }
   ],
   "handoffs": [
@@ -1648,28 +1664,31 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T06:18:30Z",
-    "task": "Acceptance review of open claims; no code change",
+    "at": "2027-01-01T12:17:29Z",
+    "task": "Retry a lost upload of a scored report part",
     "paths": [
-      "coordination/claude-models.json",
-      "docs/development-reports/2027-01-01-claude-models.md"
+      ".github/workflows/tier-challenger-research.yml",
+      ".github/workflows/challenger-v3-evaluation.yml",
+      ".github/workflows/challenger-v4-evaluation.yml",
+      "test/eval-workflow-publish-hold.test.cjs"
     ],
-    "branch": "claude/project-thread-emm28a",
-    "lastVerified": "Backlog 2027-01-01T05:46Z: 27,565 pending, none overdue. Seven claims released with production evidence.",
-    "running": [],
-    "nextSafeStep": "January 1 after 03:50 PT: confirm the NFL freeze and grade use 2026 games and the BAL at CIN rows settle (#1826, #1729). January 2: confirm data/daily-grade-2027-01-01.json. Watch the paper-grade report job: 61 of its 90 minutes in run 53089122414.",
+    "branch": "claude/project-thread-jfwafj",
+    "lastVerified": "Backlog 2027-01-01T10:54Z: 23,268 pending, 23,204 not started, 64 BAL at CIN rows wait for player data. Tests cover the retry and the single-copy step.",
+    "running": [
+      "V5 report 53133574554 (starts the next tier report when it ends)"
+    ],
+    "nextSafeStep": "Check that the next tier report publishes, the January 1 06:00 PT NFL freeze uses 2026 games (#1826), and the 64 BAL at CIN rows settle (#1729). January 2: data/daily-grade-2027-01-01.json.",
     "previous": {
-      "at": "2027-01-01T03:23:25Z",
-      "task": "NFL season year in the daily scorecard and the morning evidence audit",
+      "at": "2027-01-01T06:18:30Z",
+      "task": "Acceptance review of open claims; no code change",
       "paths": [
-        "scripts/publish-safe-daily-grade.cjs",
-        "scripts/morning-prop-evidence-audit.cjs",
+        "coordination/claude-models.json",
         "docs/development-reports/2027-01-01-claude-models.md"
       ],
-      "branch": "claude/project-thread-6g5dpi",
-      "lastVerified": "Full local suite: 4,420 pass, 0 fail, 30 skipped. New tests fail on the old code.",
+      "branch": "claude/project-thread-emm28a",
+      "lastVerified": "Backlog 2027-01-01T05:46Z: 27,565 pending, none overdue. Seven claims released with production evidence.",
       "running": [],
-      "nextSafeStep": "January 1 after 03:50 PT: confirm the NFL freeze and grade use 2026 games and the BAL at CIN rows settle (#1826, #1729). January 2: confirm data/daily-grade-2027-01-01.json."
+      "nextSafeStep": "January 1 after 03:50 PT: confirm the NFL freeze and grade use 2026 games and the BAL at CIN rows settle (#1826, #1729). January 2: confirm data/daily-grade-2027-01-01.json. Watch the paper-grade report job: 61 of its 90 minutes in run 53089122414."
     }
   }
 }

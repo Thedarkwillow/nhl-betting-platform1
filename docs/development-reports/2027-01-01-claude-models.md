@@ -123,3 +123,29 @@ Nothing was broken in this lane. Seven finished claims had waited for production
 - After January 1, 03:50 PT: the first NFL freeze and grade must use 2026 games, and the BAL at CIN rows must settle (#1826, #1729).
 - January 2: `data/daily-grade-2027-01-01.json` must be published.
 - NFL playoffs: `cm-20270101-nfl-playoff-games` waits for chatgpt. First playoff games follow January 10.
+
+# 12:15 UTC run: a lost upload cost a whole Goblin report
+
+Goblin and alternate-line report run 53096194536 published nothing. All scoring finished, but one of its seven scoring jobs (Underdog alternates,
+development) lost its connection while GitHub finalized the upload (`FinalizeArtifact: ECONNRESET`). The report job needs every part, so 66 minutes of
+scoring in that job and the work of the other six were lost.
+
+- Every scored part of the tier, V3 and V4 reports now retries its upload once, under a second name.
+- The report job uses the second copy only where the first is missing, so a part is never counted twice. The merge still rejects missing or duplicate parts.
+- No model, forecast, grade or gate changed. Three new tests cover the retry, including the step that keeps one copy.
+- The last good report is run 53076719911 (06:06 UTC). The next one starts when V5 report 53133574554 ends, so nothing was rerun by hand.
+
+## January 1 checks
+
+- NFL season year (#1826), grade half accepted: the January 1 grades (runs 53118557576 and 53125892985) matched 709 BAL at CIN rows to 2026 results.
+  Early-line run 53131951700 also froze NFL forecasts on January 1. The 06:00 PT freeze comes after this run.
+- BAL at CIN (#1729): 64 receiving rows are left, all for players without a stat line in the final. They wait for the nflverse snap data.
+- Backlog at 10:54 UTC: 23,268 pending, of which 23,204 are games that have not started.
+- The paper-grade report job took 59 of 90 minutes in run 53126143656. The historical discovery step used almost 7 of them (chatgpt's path, handoff
+  `cm-20261231-historical-discovery-future-targets`).
+
+## Still open
+
+- The next tier, V3 and V4 reports must publish on the new code.
+- The January 1, 06:00 PT NFL freeze, the 64 BAL at CIN rows, and `data/daily-grade-2027-01-01.json` on January 2.
+- NFL playoffs: `cm-20270101-nfl-playoff-games` still waits for chatgpt.

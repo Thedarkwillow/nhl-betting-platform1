@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node --test test/tier-challenger-evaluation.test.cjs test/tier-challenger-parts.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs
+      - run: node --test test/tier-challenger-evaluation.test.cjs test/tier-challenger-parts.test.cjs test/challenger-v4.test.cjs test/publish-pickfinder-derived.test.cjs test/eval-workflow-publish-hold.test.cjs
   # The serial report passed GitHub's 360-minute job limit (run 50091545586 cancelled at 355 min, Dec 17), so the
   # frozen V1-V4 scoring runs as six parallel jobs (three tiers x development/prospective) on one pinned input
   # snapshot. prepare loads every input once (the only provider reads) into the restricted archive (write-once) and
@@ -88,10 +88,22 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/evaluate-tier-challengers.cjs part tier-inputs.json ${{ matrix.tier }} ${{ matrix.phase }} tier-part.json
-      - uses: actions/upload-artifact@v4
+      # One lost connection here used to discard an hour or more of scoring, so the upload gets one retry.
+      - id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: tier-part-${{ matrix.tier }}-${{ matrix.phase }}
           path: tier-part.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retry a failed upload under a second name
+        if: steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier-part-${{ matrix.tier }}-${{ matrix.phase }}-retry
+          path: tier-part.json
+          if-no-files-found: error
           retention-days: 3
   parity:
     needs: prepare
@@ -115,10 +127,22 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/evaluate-tier-challengers.cjs parity tier-inputs.json tier-parity.json
-      - uses: actions/upload-artifact@v4
+      # One lost connection here used to discard an hour or more of scoring, so the upload gets one retry.
+      - id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: tier-parity
           path: tier-parity.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retry a failed upload under a second name
+        if: steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier-parity-retry
+          path: tier-parity.json
+          if-no-files-found: error
           retention-days: 3
   report:
     needs: [prepare, worker, parity]
@@ -144,6 +168,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: tier-artifacts
+      - name: Use a retried upload only where the first one is missing
+        if: steps.window.outputs.skip != '1'
+        run: |
+          for d in tier-artifacts/*-retry; do
+            [ -d "$d" ] || continue
+            if [ -d "${d%-retry}" ]; then rm -r "$d"; else mv "$d" "${d%-retry}"; fi
+          done
       - name: Merge the complete parallel parts and validate the assembled report
         if: steps.window.outputs.skip != '1'
         run: node scripts/evaluate-tier-challengers.cjs merge tier-artifacts/tier-inputs/tier-inputs.json tier-artifacts/tier-parity/tier-parity.json tier-artifacts/tier-part-*/tier-part.json data/tier-challenger-research.json

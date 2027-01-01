@@ -18,3 +18,23 @@ for(const f of files)test(`${f} report skips windows and holds publish`,()=>{
   // Scoring and the hold share one budget here: on Dec 24 a 110-minute score plus an 89-minute hold passed a 180-minute limit.
   if(!/\n  (?:part|worker|prepare):/.test(s))assert.ok(t>=300,`${f} scores inside its report job, so ${t} minutes is too short for a hold`);
 });
+// Jan 1 2027 tier run 53096194536: one scored part was lost to a dropped connection while its upload was finalized,
+// so nothing was published. Every scored part now retries its upload once, and the report job keeps one copy of each.
+const os=require("os");const {execFileSync}=require("child_process");
+for(const [f,dir,uploads] of [["challenger-v3-evaluation","challenger-artifacts",1],["challenger-v4-evaluation","challenger-artifacts",1],["tier-challenger-research","tier-artifacts",2]])test(`${f} retries a lost part upload`,()=>{
+  const s=fs.readFileSync(path.join(__dirname,"..",".github","workflows",`${f}.yml`),"utf8");
+  assert.equal([...s.matchAll(/- id: upload\n        continue-on-error: true\n        uses: actions\/upload-artifact@v4/g)].length,uploads);
+  const names=[...s.matchAll(/if: steps\.upload\.outcome == 'failure'\n        uses: actions\/upload-artifact@v4\n        with:\n          name: (.+)-retry\n/g)].map(m=>m[1]);
+  assert.equal(names.length,uploads);for(const n of names)assert.ok(s.includes(`          name: ${n}\n`),n);
+  const step=s.split("\n      - name: ").find(b=>b.startsWith("Use a retried upload only"));
+  const script=step.split("run: |\n")[1].split("\n").filter(l=>l.startsWith("          ")).join("\n");
+  assert.ok(s.indexOf("Use a retried upload only")<s.indexOf(" merge "),"runs before the merge");
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"retry-"));
+  try{
+    const put=(name,body)=>{fs.mkdirSync(path.join(tmp,dir,name),{recursive:true});fs.writeFileSync(path.join(tmp,dir,name,"part.json"),body);};
+    const read=()=>Object.fromEntries(fs.readdirSync(path.join(tmp,dir)).sort().map(n=>[n,fs.readFileSync(path.join(tmp,dir,n,"part.json"),"utf8")]));
+    const run=()=>execFileSync("bash",["-e","-c",script],{cwd:tmp});
+    put("a","a");run();assert.deepEqual(read(),{a:"a"});
+    put("b-retry","b");put("a-retry","second");run();assert.deepEqual(read(),{a:"a",b:"b"});
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});

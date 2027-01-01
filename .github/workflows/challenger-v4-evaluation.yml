@@ -88,10 +88,22 @@ jobs:
           MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
           NODE_OPTIONS: --max-old-space-size=12288
         run: node scripts/challenger-split-report.cjs part v4 challenger-pin.json ${{ matrix.phase }} challenger-part.json ${{ matrix.share }}/2
-      - uses: actions/upload-artifact@v4
+      # One lost connection here used to discard an hour or more of scoring, so the upload gets one retry.
+      - id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
           name: challenger-part-${{ matrix.phase }}-${{ matrix.share }}
           path: challenger-part.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Retry a failed upload under a second name
+        if: steps.upload.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: challenger-part-${{ matrix.phase }}-${{ matrix.share }}-retry
+          path: challenger-part.json
+          if-no-files-found: error
           retention-days: 3
   report:
     needs: [prepare, part]
@@ -116,6 +128,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: challenger-artifacts
+      - name: Use a retried upload only where the first one is missing
+        if: steps.window.outputs.skip != '1'
+        run: |
+          for d in challenger-artifacts/*-retry; do
+            [ -d "$d" ] || continue
+            if [ -d "${d%-retry}" ]; then rm -r "$d"; else mv "$d" "${d%-retry}"; fi
+          done
       - name: Join both splits and validate the assembled report
         if: steps.window.outputs.skip != '1'
         run: node scripts/challenger-split-report.cjs merge v4 challenger-artifacts/challenger-pin/challenger-pin.json challenger-artifacts/challenger-part-development-1/challenger-part.json challenger-artifacts/challenger-part-development-2/challenger-part.json challenger-artifacts/challenger-part-reserve-1/challenger-part.json challenger-artifacts/challenger-part-reserve-2/challenger-part.json data/challenger-v4-evaluation.json

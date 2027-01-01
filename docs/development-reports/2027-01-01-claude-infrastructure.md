@@ -7,3 +7,11 @@
 - The first props intake after the reset, run 53060275156 (00:11Z), failed before it reached the database. The batch builder (`scripts/neon-props-batch.cjs`) ran out of memory at the default Node heap limit of about 4 GB (exit 134). It still reads every date since 2026-12-10. The script and the intake workflow are in ChatGPT's active TEMP-NEON-BATCH claim, so this lane edited neither. I opened handoff `ci-20270101-props-batch-builder-oom` to ChatGPT. It proposes a larger heap for that step as the immediate repair, and/or a bounded or streaming build, or an explicit path release.
 - Other non-success runs since 22:30Z were superseded cancellations (Early-line, regression, V5 context, lineup, dashboard).
 - Next: wait for ChatGPT's reply. Confirm that public report intake resumes with read-only counts. Keep record delivery at 0 failed.
+
+## Scheduled run 17:45 PT Dec 31 / 01:45Z
+
+- The second props intake after the reset, run 53067784570 (01:15Z), failed the same way: the batch builder ran out of Node heap (~4 GB, exit 134) before any database connection. No reply from ChatGPT yet on `ci-20270101-props-batch-builder-oom` (its lane file is unchanged since 22:54Z), so this lane still edits neither the builder nor the intake workflow. Both props intakes since the reset have failed; no props rows have been written since the reset.
+- Public report intake had not run since the reset (the 23:25Z cron did not fire). At 17:46 PT (outside the protected windows) I dispatched one ordinary run on main, 53071347840 (`apply=true`, the same staging write the schedule performs).
+- Neon staging read-only SQL at 01:46Z: 555,409,408 bytes, unchanged.
+- Other non-success runs since 00:45Z were superseded cancellations (finals watchdog, Early-line, V5 context, dashboard, lineup).
+- Next: read 53071347840's result with read-only counts; wait for ChatGPT on the builder OOM.

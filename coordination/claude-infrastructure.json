@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2027-01-01T00:50:00Z",
+  "updatedAt": "2027-01-01T01:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -715,50 +715,29 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T00:50:00Z",
+    "at": "2027-01-01T01:50:00Z",
     "task": "NEON-RESUME-AFTER-QUOTA-RESET",
     "paths": [
       "coordination/claude-infrastructure.json",
       "docs/development-reports/2027-01-01-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2027-01-01-neon-builder-oom-handoff",
-    "lastVerified": "Neon staging read-only SQL 00:46Z: awake, 555,409,408 bytes; props 1,564,776 live rows, sports_stats 294,528, sportsbook_quotes 186,660, esports_stats 19,763. Props intake 53060275156 failed: batch builder OOM (no DB touched).",
-    "running": [],
-    "next": "Wait for ChatGPT reply on ci-20270101-props-batch-builder-oom; do not edit its claimed paths. Confirm public report intake resumes. Neon size 555 MB is near the 600 MB threshold: R001 (owner-approved retention) stays with the project thread.",
+    "branch": "claude-infra/2027-01-01-0145-checkpoint",
+    "lastVerified": "Neon staging 01:46Z read-only: 555,409,408 bytes. Props intakes 53060275156 and 53067784570 both failed with batch-builder OOM (no DB touched). Dispatched public report intake 53071347840 (apply=true) at 01:46Z.",
+    "running": [
+      "53071347840 Neon public report intake"
+    ],
+    "next": "Read 53071347840 result and report row counts; wait for ChatGPT reply on ci-20270101-props-batch-builder-oom; do not edit its claimed paths.",
     "previousCheckpoint": {
-      "at": "2026-12-31T22:58:00Z",
-      "task": "DISCORD-POST-RETRY-CUTOFF-GUARD",
+      "at": "2027-01-01T00:50:00Z",
+      "task": "NEON-RESUME-AFTER-QUOTA-RESET",
       "paths": [
-        "scripts/discord-bot-destinations.cjs",
-        "test/discord-bot-destinations.test.cjs",
         "coordination/claude-infrastructure.json",
-        "docs/development-reports/2026-12-31-claude-infrastructure.md"
+        "docs/development-reports/2027-01-01-claude-infrastructure.md"
       ],
-      "branch": "claude-infra/2026-12-31-discord-retry-guard",
-      "lastVerified": "Sender tests 35/35 locally; new tests fail on old blob.",
+      "branch": "claude-infra/2027-01-01-neon-builder-oom-handoff",
+      "lastVerified": "Neon staging read-only SQL 00:46Z: awake, 555,409,408 bytes; props 1,564,776 live rows, sports_stats 294,528, sportsbook_quotes 186,660, esports_stats 19,763. Props intake 53060275156 failed: batch builder OOM (no DB touched).",
       "running": [],
-      "next": "Merge PR after checks pass. After 2027-01-01T00:00Z confirm Neon wakes (props intake + public report intake) with read-only SQL counts. The NEON-TRANSFER-QUOTA R001 step stays with the project thread.",
-      "previousNeonCheckpoint": {
-        "at": "2026-12-26T09:17:00Z",
-        "task": "NEON-TRANSFER-QUOTA",
-        "paths": [
-          "apps/esports-neon/ingest_props_batch.py",
-          "apps/esports-neon/checks/props_writer_local.py",
-          "docs/development-reports/2026-12-26-claude-infrastructure.md",
-          "coordination/claude-infrastructure.json"
-        ],
-        "branch": "claude/project-thread-4omibc",
-        "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
-        "running": [],
-        "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active.",
-        "previousBriefing": {
-          "at": "2026-12-29T18:58:00Z",
-          "task": "DAILY-BRIEFING",
-          "branch": "claude-infra/2026-12-29-1045-briefing",
-          "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
-        }
-      },
-      "pr": 1830
+      "next": "Wait for ChatGPT reply on ci-20270101-props-batch-builder-oom; do not edit its claimed paths. Confirm public report intake resumes. Neon size 555 MB is near the 600 MB threshold: R001 (owner-approved retention) stays with the project thread."
     }
   },
   "scheduledRunCheckpoint": {

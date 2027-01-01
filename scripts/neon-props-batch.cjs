@@ -24,13 +24,19 @@ async function settlements(a,dates){
   for(const key of [SETTLE+d+".json",SETTLE+d+"-recovery.json",...intraday]){const got=await readSettlement(a,key);if(!got)continue;
    const doc=got.doc;if(doc?.kind!=="restricted_morning_paper_settlement_v1"||!Array.isArray(doc.grades))throw Error("invalid_settlement_archive");
    docs++;const digest=got.digest,st=stats[key.split("/").pop()]={rows:doc.grades.length,decided:0};
+   // Daily documents repeat every earlier grade, so one alternate receipt per grade per later document adds up to
+   // grades x documents entries. Every row of this document shares one frozen receipt per clock (same key, digest, at)
+   // instead of allocating its own copy; the emitted evidence is unchanged.
+   const receipts=new Map(),receipt=at=>{let e=receipts.get(at);if(!e)receipts.set(at,e=Object.freeze({key,digest,at}));return e;};
    for(const r of doc.grades){
     if(DECIDED.has(r.outcome))st.decided++;
     const k=okKey(r),old=by.get(k),at=doc.generatedAt??r.officialFinalAt??null;
     if(!old||old.r.outcome==="pending"&&r.outcome!=="pending"){by.set(k,{r,key,digest,at});continue;}
     if(sameGrade(old.r,r)&&key!==old.key){
-     const evidence=old.alternates??(old.alternates=[]);
-     if(!evidence.some(e=>e.key===key&&e.digest===digest&&e.at===at))evidence.push({key,digest,at});
+     // Documents are read one after another, so this document's receipts sit at the end of the list.
+     const e=receipt(at),evidence=old.alternates??(old.alternates=[]);let dup=false;
+     for(let i=evidence.length-1;i>=0&&evidence[i].key===key;i--)if(evidence[i]===e){dup=true;break;}
+     if(!dup)evidence.push(e);
     }
    }
   }

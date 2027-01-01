@@ -121,11 +121,13 @@ async function verify(a,x){
  for(const s of d.sources){const raw=/^[a-f0-9]{64}$/.test(s.digest)?await a.read(rawKey(s.digest),{missingOk:true}):null;need(raw&&raw.length===s.bytes&&sha(raw)===s.digest,"source_digest");kept.set(s.id,{...s,json:JSON.parse(raw)});}
  const rows=[];for(const e of d.events)rows.push(...await derive(e,(id,source,url)=>{const s=kept.get(id);need(!s||s.source===source&&s.url===url,"source_identity");return s?.json??null;}));
  need(JSON.stringify(rows)===JSON.stringify(d.rows),"rows_not_reproduced");
- return rows.map(r=>({...r,observedAt:kept.get(r.sourceId).observedAt,sourceDigest:kept.get(r.sourceId).digest}));
+ // espnGame allows 30 minutes between the two start clocks; exactStarts names the events where they are equal.
+ const exactStarts=new Set(d.events.filter(e=>dt(espnGame(e,kept.get(scoreboardOf(e))?.json?.events)?.date)===dt(e.startAt)).map(e=>e.sport+"|"+e.eventId));
+ return {exactStarts,rows:rows.map(r=>({...r,observedAt:kept.get(r.sourceId).observedAt,sourceDigest:kept.get(r.sourceId).digest}))};
 }
 // The newest read of each game observed within 75 minutes before the clock, for games starting more than 15 minutes later.
 // Only that read counts. If it is empty, unverified or damaged the game has no free lineup; an earlier read never returns.
-async function inspect(a,at){
+async function newestReads(a,at){
  const t=dt(at),found=[],newest=new Map(),checked=new Map(),diagnostics={reads:0,unreadable:0,games:{}};if(!Number.isFinite(t))throw Error("free_lineup_clock");
  for(const date of new Set([dayClock(t-75*MIN).date,dayClock(t).date]))for(let i=0;i<SLOTS;i++){
   const b=await a.read(key(date,i),{missingOk:true});if(!b)break;let d=null;try{d=JSON.parse(b);}catch{}
@@ -134,18 +136,51 @@ async function inspect(a,at){
   if(!(dt(d.observedAt)<=t&&t-dt(d.observedAt)<=75*MIN))continue;
   const rb=await a.read(receiptKey(date,i),{missingOk:true});let receipt=null;try{receipt=rb&&JSON.parse(rb);}catch{}
   found.push({d,b,receipt});diagnostics.reads++;}
- const games=[],rows=[];if(diagnostics.unreadable)return {rows,games,diagnostics};
+ const entries=[];if(diagnostics.unreadable)return {entries,diagnostics};
  for(const x of found)for(const e of x.d.events){const k=e.sport+"|"+e.eventId,o=newest.get(k);if(!o||dt(x.d.observedAt)>=dt(o.x.d.observedAt))newest.set(k,{x,e});}
  for(const {x,e} of newest.values()){
   if(!(dt(e.startAt)>t+15*MIN))continue;
   if(!checked.has(x))checked.set(x,!x.receipt?{hold:"receipt_missing"}:!(dt(x.receipt.retainedAt)<=t)?{hold:"receipt_after_clock"}:
-   await verify(a,x).then(rows=>({rows}),err=>({hold:/^[a-z_]+$/.test(err?.message??"")?err.message:"source_unreadable"})));
+   await verify(a,x).then(v=>v,err=>({hold:/^[a-z_]+$/.test(err?.message??"")?err.message:"source_unreadable"})));
   const c=checked.get(x),own=(c.rows??[]).filter(r=>r.sport===e.sport&&r.eventId===e.eventId),status=c.hold??(own.length?"verified":"empty");
-  games.push({sport:e.sport,eventId:e.eventId,startAt:e.startAt,status,retainedAt:c.hold?null:x.receipt.retainedAt});diagnostics.games[status]=(diagnostics.games[status]??0)+1;
-  rows.push(...own.map(r=>({...r,retainedAt:x.receipt.retainedAt,digest:x.receipt.digest,source:"free",officialParticipationVerified:false})));}
- return {rows,games,diagnostics};
+  diagnostics.games[status]=(diagnostics.games[status]??0)+1;
+  entries.push({e,status,readAt:x.d.observedAt,exactStart:!!c.exactStarts?.has(e.sport+"|"+e.eventId),retainedAt:c.hold?null:x.receipt.retainedAt,
+   rows:own.map(r=>({...r,retainedAt:x.receipt.retainedAt,digest:x.receipt.digest,source:"free",officialParticipationVerified:false}))});}
+ return {entries,diagnostics};
+}
+async function inspect(a,at){
+ const {entries,diagnostics}=await newestReads(a,at);
+ return {rows:entries.flatMap(x=>x.rows),games:entries.map(({e,status,retainedAt})=>({sport:e.sport,eventId:e.eventId,startAt:e.startAt,status,retainedAt})),diagnostics};
 }
 const read=async(a,at)=>(await inspect(a,at)).rows;
+// Positive research claims: the five NBA starters ESPN lists for a team, from the newest verified read only. reports are
+// the injury and lineup rows the caller holds from other sources; they are required, so leaving them out is never silent.
+// One report against the five, or a start clock that is not exactly equal, holds the whole team. A player outside the
+// five gets no claim: these rows never say that someone is on the bench, available or playing.
+const AGAINST=/^(out|inactive|doubtful|questionable|news_ruled_out|nba_not_listed_starter)$/i;
+async function listedStarters(a,at,reports){
+ if(!Array.isArray(reports))throw Error("starter_reports_required");
+ const {entries,diagnostics}=await newestReads(a,at),claims=[],holds={},hold=k=>{holds[k]=(holds[k]??0)+1;},games=entries.filter(x=>x.e.sport==="NBA");
+ for(const {e,rows,exactStart,readAt} of games){
+  const codes=e.teams.map(t=>canonicalTeam("NBA",t.code)),id=String(e.eventId);
+  const same=games.filter(x=>dt(x.e.startAt)===dt(e.startAt)&&x.e.teams.some(t=>codes.includes(canonicalTeam("NBA",t.code)))).length;
+  for(const team of new Set(rows.filter(r=>r.kind==="nba_published_starter").map(r=>r.team))){
+   const five=rows.filter(r=>r.kind==="nba_published_starter"&&r.team===team),ids=new Set(five.map(r=>r.playerId)),opponent=codes.find(c=>c!==team);
+   if(five.length!==5||ids.size!==5){hold("five_incomplete");continue;}
+   if(!exactStart){hold("start_not_exact");continue;}
+   if(codes.length!==2||!opponent||!codes.includes(team)||same!==1){hold("event_not_unique");continue;}
+   if(!(dt(e.identityObservedAt)<=dt(readAt))){hold("identity_clock");continue;}
+   if([...ids].some(p=>e.roster.filter(q=>String(q.playerId)===p).length!==1)){hold("player_not_unique");continue;}
+   const known=reports.filter(r=>r?.sport==="NBA"&&String(r.eventId)===id&&!(dt(r.retainedAt)>dt(at)));
+   const listedElsewhere=known.filter(r=>r.kind==="nba_published_starter"&&canonicalTeam("NBA",r.team)===team);
+   if(known.some(r=>ids.has(String(r.playerId))&&(AGAINST.test(r.kind??"")||canonicalTeam("NBA",r.team)!==team||dt(r.startAt)!==dt(e.startAt)))||
+    listedElsewhere.some(r=>!ids.has(String(r.playerId)))){hold("conflicting_report");continue;}
+   claims.push(...five.map(r=>({sport:"NBA",eventId:id,startAt:e.startAt,team,opponent,playerId:r.playerId,kind:"espn_listed_starter",role:"starter",source:"ESPN",sourceKind:r.sourceKind,
+    sourceDigest:r.sourceDigest,digest:r.digest,observedAt:r.observedAt,retainedAt:r.retainedAt,researchOnly:true,officialParticipationVerified:false})));
+  }
+ }
+ return {claims,holds,teams:claims.length/5,diagnostics};
+}
 // PropLine rows first. A team's free lineup is used only when PropLine has no confirmed lineup for that team, and a
 // free goalie only when PropLine names none, so the two sources can never contradict each other for one team.
 function fill(primary,free){
@@ -154,4 +189,4 @@ function fill(primary,free){
  const scratched=new Set(primary.filter(r=>r.kind==="out").map(r=>id(r)+r.playerId));
  return [...primary,...free.filter(r=>r.kind==="confirmed_goalie"?!goalies.has(id(r))&&!scratched.has(id(r)+r.playerId):!teams.has(id(r)))];
 }
-module.exports={collect,read,inspect,fill,nhlRows,goalieRows,nbaRows,espnGame};
+module.exports={collect,read,inspect,listedStarters,fill,nhlRows,goalieRows,nbaRows,espnGame};

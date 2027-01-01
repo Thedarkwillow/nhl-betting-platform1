@@ -136,6 +136,40 @@ function expectedStarterCoverage({board,parents,events,history,inputs,claimsFor,
  const offers=parents.map(p=>p.offer).filter(o=>dt(o.startAt)>now+15*MIN);
  return E.diagnostics(E.audit({board,offers,events,history,historyRoles:inputs.nbaHistoryRoles??[],projectedRows:inputs.nbaProjectedRows??[],claimsFor}));
 }
+// Existing ESPN raw receipts only. Keep listed-starter research separate
+// from A.bind and M.evaluate: in particular do not derive a bench, active or
+// injury-free claim from absence. A verified official adverse report from
+// any timely receipt conservatively holds the team, including conflicts
+// suppressed by the normal latest-report lookup.
+async function readListedEvidence(a,{board,parents,events,providerClaims=[],providerReadHeld=false,statuses=[],statusLookup,readListed}){
+ const t=dt(board.observedAt),near=new Set(parents.map(p=>p.offer).filter(o=>o.sport==="NBA"&&dt(o.startAt)>t+15*MIN&&dt(o.startAt)<=t+75*MIN).map(o=>String(o.eventId)));
+ const empty=(status)=>({status,claims:[],teams:0,officialReceipts:statuses.length,officialAdverseReports:0});
+ if(!near.size)return empty("no_near_parent_games");
+ if(providerReadHeld)return empty("provider_reports_read_held");
+ const reports=[...providerClaims],official=new Set(),schedule=sportsSchedule(events,"NBA");
+ for(const receipt of statuses){
+  const lookup=statusLookup(board,[receipt],events,schedule);
+  for(const e of events)if(e.sport==="NBA"&&near.has(String(e.eventId))&&dt(e.observedAt)<=t&&dt(e.startAt)>t+15*MIN&&e.teams?.length===2){
+   for(const p of e.roster??[]){
+    const opponent=e.teams.find(x=>x.code!==p.team)?.code;
+    if(!opponent||!e.teams.some(x=>x.code===p.team))continue;
+    const o={sport:"NBA",eventId:e.eventId,playerId:p.playerId,team:p.team,opponent,startAt:e.startAt},q=lookup(o),kind=String(q?.status??"").toLowerCase();
+    if(!["out","doubtful","questionable"].includes(kind)||!hash(q.receiptDigest)||!(dt(q.reportPublishedAt)<=dt(q.availableAt)&&dt(q.availableAt)<=t))continue;
+    const k=JSON.stringify([e.eventId,p.playerId,p.team,kind,q.receiptDigest]);
+    if(!official.has(k)){official.add(k);reports.push({...o,kind,retainedAt:q.availableAt,digest:q.receiptDigest});}
+   }
+  }
+ }
+ const packet=await (readListed??require("./collect-free-lineups.cjs").listedStarters)(a,board.observedAt,reports);
+ const claims=(packet.claims??[]).filter(q=>near.has(String(q.eventId)));
+ const holds=Object.fromEntries(["five_incomplete","start_not_exact","event_not_unique","identity_clock","player_not_unique","conflicting_report"].filter(k=>Number.isSafeInteger(packet.holds?.[k])&&packet.holds[k]>=0).map(k=>[k,packet.holds[k]]));
+ return {status:claims.length?"listed_source_readback":"no_verified_listed_claims",claims,teams:claims.length/5,holds,officialReceipts:statuses.length,officialAdverseReports:official.size};
+}
+function listedStarterCoverage({board,parents,events,history,inputs,evidence,claimsFor,now}){
+ const E=require("../src/nba-expected-starter-research.cjs"),offers=parents.map(p=>p.offer).filter(o=>dt(o.startAt)>now+15*MIN);
+ const result=E.diagnostics(E.audit({board,offers,events,history,historyRoles:inputs.nbaHistoryRoles??[],listedRows:evidence.claims,claimsFor}));
+ return {...result,sourceReadStatus:evidence.status,sourceHolds:evidence.holds??{},officialReceipts:evidence.officialReceipts,officialAdverseReports:evidence.officialAdverseReports};
+}
 const unsupportedRoleStates=new Set(["no_archived_baseline","insufficient_workload_history","insufficient_power_play_workload_history","no_supported_current_condition","invalid_conditioned_distribution"]);
 function roleDisposition(count,context,adjusted){
  const state=!adjusted?"elapsed_cutoff":adjusted.status==="scored"?"scored":adjusted.status==="availability_hold"?"availability_hold":unsupportedRoleStates.has(context?.status)?context.status:"other_unsupported_context";
@@ -182,10 +216,15 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
   const claims=new Map(),claimIds=new Set(),claimDigests=new Set();
   for(const p of pp){const c=bind(p.offer);claims.set(key(p.row),c);for(const x of c){claimIds.add(x.playerId);if(hash(x.digest))claimDigests.add(x.digest);}}
   count.sourceClaims=[...claims.values()].filter(x=>x.length).length;count.sourceDigests=claimDigests.size;
+  let listedEvidence;
+  if(sport==="NBA")try{listedEvidence=await readListedEvidence(a,{board,parents:pp,events,providerClaims:inputs.providerClaims,providerReadHeld:!!(pnrDiagnostics.propLineCombinedWithheld||pnrDiagnostics.propLineLineupReadFailed||pnrDiagnostics.dunkLineupReadFailed),statuses,statusLookup});}
+  catch{listedEvidence={status:"listed_archive_read_held",claims:[],officialReceipts:statuses.length,officialAdverseReports:0};}
   const hist=[...history(root,at,{context:true,sport}),...(inputs.lineupPresenceRows??[]),...(inputs.lineupMarketRows??[])].filter(r=>markets.has(r.market)&&(squads.has(sport==="NFL"?D.canon(r.team):r.team)||claimIds.has(String(r.playerId))));
   if(sport==="NBA"){
    try{count.nbaExpectedStarterCoverage=expectedStarterCoverage({board,parents:pp,events,history:hist,inputs,claimsFor:o=>claims.get(key(o))??[],now:clock()});}
    catch{count.nbaExpectedStarterCoverage={status:"projection_research_unavailable",researchOnly:true,approved:false};}
+   try{count.nbaListedStarterCoverage=listedStarterCoverage({board,parents:pp,events,history:hist,inputs,evidence:listedEvidence,claimsFor:o=>claims.get(key(o))??[],now:clock()});}
+   catch{count.nbaListedStarterCoverage={status:"listed_research_unavailable",researchOnly:true,approved:false};}
   }
   const nflDocs=sport==="NFL"&&count.sourceClaims?readRoleHistory(root,at):[];
   const ix=M.index(hist,at,sport,{...inputs,nflDocs,qbRows:roleEvidence.history?.doc.rows??[]});
@@ -229,4 +268,5 @@ async function run(a,{clock=()=>Date.now(),root=path.join(__dirname,"..")}={}){
  return {status:"role_workload_archive_readback",date,summary,priorProfiles,parentSelection,parentJoin,timelyRows:archived,paidRequests:0,researchOnly:true};
 }
 if(require.main===module)run(require("./morning-board-identity-join.cjs").archiveFrom(process.env)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(JSON.stringify({status:"role_workload_failed",reason:/^[a-z_]+$/.test(e?.message??"")?e.message:"unclassified"}));process.exitCode=1;});
-module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast,expectedStarterCoverage,roleDisposition};
+module.exports={run,adjustment,latestParents,uniqueOffers,bindParentOffers,readDepth,rankContrast,expectedStarterCoverage,readListedEvidence,listedStarterCoverage,roleDisposition};
+

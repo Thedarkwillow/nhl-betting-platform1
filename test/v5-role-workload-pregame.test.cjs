@@ -111,3 +111,42 @@ test("role terminal diagnostics distinguish elapsed cutoff, insufficient evidenc
  a.deepEqual(d,{insufficient_workload_history:1,no_supported_current_condition:1,availability_hold:1,scored:1,other_unsupported_context:1,elapsed_cutoff:1});
 });
 
+
+
+function listedRoleFixture(){
+ const f=projectedRoleFixture(),startAt=new Date(Date.parse(projectionAt)+20*60000).toISOString();
+ f.events[0].startAt=startAt;
+ f.events[0].roster.push({playerId:"6",team:"AAA"});
+ f.offers=f.offers.map(o=>({...o,startAt}));
+ f.parents=f.offers.map((offer,i)=>({row:{...offer,offerId:"fixture"+i,asOf:projectionAt,line:10.5},offer}));
+ f.listed=f.projectedRows.map(q=>({sport:"NBA",eventId:q.eventId,startAt,team:q.team,opponent:"BBB",playerId:q.playerId,kind:"espn_listed_starter",role:"starter",source:"ESPN",sourceDigest:h2,digest:h,observedAt:obs,retainedAt,researchOnly:true,officialParticipationVerified:false}));
+ return f;
+}
+test("listed ESPN rows join exact parent workload history separately; no omission is a bench or active claim",()=>{
+ const f=listedRoleFixture(),args={board:f.board,parents:f.parents,events:f.events,history:f.history,inputs:{nbaHistoryRoles:f.historyRoles},evidence:{status:"listed_source_readback",claims:f.listed,officialReceipts:1,officialAdverseReports:0},claimsFor:()=>[],now:Date.parse(projectionAt)};
+ const r=V.listedStarterCoverage(args);
+ a.equal(r.status,"espn_listed_starter_minutes_research");a.equal(r.verifiedListedTeams,1);a.equal(r.totals.listedStarterOffers,2);a.equal(r.totals.projectedMinutesOffers,2);a.equal(r.totals.projectionPlayerNotListedStarter,1);
+ a.equal(r.currentLineupVerified,false);a.equal(r.positiveParticipationVerified,false);a.equal(r.approved,false);
+ a.ok(!JSON.stringify(r).includes(h));a.ok(!("verifiedExpectedTeams" in r));
+ for(const patch of [{sourceDigest:"bad"},{source:"PropLine"},{officialParticipationVerified:true},{opponent:"CCC"},{startAt:"2026-12-23T20:21:00Z"},{retainedAt:"2026-12-23T20:01:00Z"}]){
+  const q=V.listedStarterCoverage({...args,evidence:{...args.evidence,claims:[{...f.listed[0],...patch},...f.listed.slice(1)]}});
+  a.equal(q.verifiedListedTeams,0);a.equal(q.totals.projectedMinutesOffers,0);
+ }
+ const adverse=V.listedStarterCoverage({...args,claimsFor:()=>[{team:"AAA",playerId:"2",kind:"questionable"}]});
+ a.equal(adverse.totals.projectedMinutesOffers,0);a.equal(adverse.totals.adverseOrConflictingOffers,2);
+ const conflict=V.listedStarterCoverage({...args,claimsFor:()=>[{team:"AAA",playerId:"6",kind:"nba_published_starter"}]});
+ a.equal(conflict.totals.projectedMinutesOffers,0);
+ const expired=V.listedStarterCoverage({...args,now:Date.parse(f.offers[0].startAt)-15*60000});
+ a.equal(expired.totals.offers,0);
+});
+test("listed archive reader receives adverse official reports including earlier conflicting receipts and provider rows; no added requests or inferred claims",async()=>{
+ const f=listedRoleFixture(),provider={sport:"NBA",eventId,team:"AAA",playerId:"3",kind:"out",startAt:f.events[0].startAt,retainedAt};
+ const statusLookup=(board,[receipt])=>o=>o.playerId==="2"?{status:receipt.status,receiptDigest:h,reportPublishedAt:obs,availableAt:retainedAt}:null;
+ let calls=0,seen=[];
+ const readListed=async(_archive,at,reports)=>{calls++;a.equal(at,projectionAt);seen=reports;return {claims:f.listed,holds:{conflicting_report:1,private_name:999}};};
+ const args={board:f.board,parents:f.parents,events:f.events,providerClaims:[provider],statuses:[{status:"questionable"},{status:"available"}],statusLookup,readListed};
+ const result=await V.readListedEvidence({},args);
+ a.equal(calls,1);a.equal(seen.length,2);a.deepEqual(seen[0],provider);a.equal(seen[1].playerId,"2");a.equal(seen[1].kind,"questionable");a.equal(result.officialAdverseReports,1);a.deepEqual(result.holds,{conflicting_report:1});
+ const held=await V.readListedEvidence({}, {...args,providerReadHeld:true});a.equal(held.claims.length,0);a.equal(calls,1);
+ const distant=await V.readListedEvidence({}, {...args,parents:f.parents.map(p=>({...p,offer:{...p.offer,startAt:"2026-12-24T01:00:00Z"}}))});a.equal(distant.claims.length,0);a.equal(calls,1);
+});

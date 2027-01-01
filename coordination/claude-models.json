@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T03:23:25Z",
+  "updatedAt": "2027-01-01T06:18:30Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -173,7 +173,7 @@
     },
     {
       "task": "HISTORY-VALIDATION-SCORING-RUNTIME",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "scripts/dfs-history-model-validation.cjs",
@@ -187,7 +187,8 @@
       ],
       "note": "Run 48962563505 archive-validation cancelled at its 20-min limit (scoring 12->20 min over ten runs; reported by claude-infrastructure). Fix: clock-ordered player history and chunked league window scan; local full run 1,007 s -> 196 s, output byte-identical (sha256 e9591788a2dc2963). Timeouts 20->40 and 35->50. Acceptance: next three scheduled runs succeed with archive-validation well under the limit.",
       "branch": "claude/project-thread-lealyc",
-      "next": "Accepted 2026-12-24: runs 51558103325, 51564423495 and 51579891395 passed on merged code. No open work."
+      "next": "Accepted 2026-12-24 (runs 51558103325, 51564423495, 51579891395). Runs of 2027-01-01 take 11 to 27 minutes in all.",
+      "releasedAt": "2027-01-01T06:18:30Z"
     },
     {
       "task": "RP-PAPER-DAILY-GRADE-65 / SAME-EVENING-GRADING",
@@ -306,7 +307,7 @@
     },
     {
       "task": "NFL-WEATHER-VENUE-REGISTRY",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "config/nfl-weather-venue-registry-v1.json",
@@ -316,7 +317,9 @@
       "note": "Runs 50789301489, 50792644264 and 50906824091 failed outdoor_forecast_unverified: the schedule names KAN00 \"GEHA Field at Arrowhead Stadium\" and BUF00 \"Highmark Stadium\", neither in the registry. Both added with reviewed coordinates. Acceptance: next scheduled runs with an outdoor game report unmappedVenue 0 and weather_packet_readback_verified.",
       "prs": [
         1354
-      ]
+      ],
+      "releasedAt": "2027-01-01T06:18:30Z",
+      "next": "Accepted: scheduled runs 52739299662 (Dec 30) and 52955359129 (Dec 31) end weather_packet_readback_verified with unmappedVenue 0 and 1 and 2 outdoor forecasts."
     },
     {
       "task": "RP-PAPER-DAILY-GRADE-65 / DAILY-SETTLEMENT-GRADE-REPAIR",
@@ -409,7 +412,7 @@
     },
     {
       "task": "PARTNER-CAPTURE-NHL-NO-GAMES",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "paths": [
         "scripts/scheduled-direct-prizepicks-morning.cjs",
@@ -418,7 +421,8 @@
       "since": "2026-12-23T15:19:44Z",
       "branch": "claude/project-thread-ui2z1k",
       "note": "The Dec 23 06:00 PT partner capture ended red three times (51351390967, 51355590436, 51359795967) with NFL and NBA verified: the NHL has no games Dec 23-25, so its board is under the 200-row minimum. NHL is now not required when the official schedule lists zero games on the slot's date. The row minimum is unchanged on game days.",
-      "next": "Dec 24 did not exercise the skip: the 06 and 09 slots (51600889099, 51630879885) captured 1,664 and 1,714 NHL rows normally. Accept on a slot whose NHL board is under the minimum on a no-games day, or release after the Dec 26 run captures NHL."
+      "next": "Released under its own condition: NHL boards are captured again after the break (Dec 31 06 and 09 slots: 2,251 and 2,603 rows, runs 52984344870 and 53005121362). The skip itself was never exercised in production; tests cover it.",
+      "releasedAt": "2027-01-01T06:18:30Z"
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / V4-ABLATION-SHARES",
@@ -436,7 +440,7 @@
     },
     {
       "task": "NHL-PREGAME-CONTEXT-NO-GAMES",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-24T00:23:04Z",
       "paths": [
         ".github/workflows/private-nhl-pregame-intel.yml",
@@ -444,7 +448,8 @@
         "test/nhl-no-games-check.test.cjs",
         "scripts/scheduled-direct-prizepicks-morning.cjs (export only)"
       ],
-      "next": "The push run after merge skips with none=1 (no NHL games Dec 23-25); a run on Dec 25 or later, when the next date has games, captures again."
+      "next": "Accepted: runs 53058387744 and 53073529555 captured NHL pregame context again after the break.",
+      "releasedAt": "2027-01-01T06:18:30Z"
     },
     {
       "status": "released",
@@ -548,7 +553,7 @@
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / V5-LIVE-CONTEXT-COVERAGE",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (project thread, Willow's request 2026-12-26 05:12Z: complete full prop context)",
       "paths": [
         "src/v5-opportunity-research.cjs",
@@ -567,11 +572,12 @@
       ],
       "branch": "claude/project-thread-jup5xr",
       "note": "Measured on the Dec 25 07:45 PT snapshot (51809290642, 12,515 rows): the V5 position defense factor is never produced in any sport because no scored offer carries a position, and pregame availability reaches 1,627 rows because decisions are joined by exact Standard offer only. Frozen V1-V4, weights and qualification gates are not touched.",
-      "next": "2026-12-29: #1729 position dating accepted. The 10:45 PT snapshot 52589013228 froze 28,510 of 28,510 rows, with NBA positionDefense on 15,127 of 15,127. #1602 merged. Judge positionSpecificOpportunityDefense, withSharedDecision and underdogLayer on the next 07:45 PT snapshot and the layer-weight status on the next V5 evaluation. The readiness scripts are not edited: the snapshot already reports what the models use."
+      "next": "Accepted: the 07:45 PT Dec 31 snapshot 52993270611 (16,334 rows) has positionSpecificOpportunityDefense on 14,523 rows, a shared injury decision on 12,645 and an Underdog layer on 220. The V5 report of 2027-01-01T04:02Z lists the factor at weight 0; training is at most 71 rows over 3 slates, so it is not fitted yet.",
+      "releasedAt": "2027-01-01T06:18:30Z"
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / RP-CHALLENGER-V5-124 / RP-CURRENT-01-NBA-SOURCE-RIGHTS-16 / REMAINING-CONTEXT-GAPS",
-      "status": "active",
+      "status": "released",
       "owner": "claude-models (project thread, Willow's request 2026-12-26 05:54Z: fix what is still missing)",
       "paths": [
         "scripts/collect-propline-lineups.cjs (quota equality only)",
@@ -619,14 +625,15 @@
       ],
       "branch": "claude/project-thread-jup5xr",
       "note": "Owner cleared the NBA source-rights hold 2026-12-26 05:55Z. Denied NBA hosts are still not probed. Near-game lineup pull added at Willow's request 2026-12-26 06:02Z. #1604 merged 2026-12-26 06:39Z. Position defense and injury checks extended to every prop at Willow's request 06:51Z. Power-play history added at Willow's request 08:31Z. Game conditions, SportsGameOdds free-plan price backup and checks after games added at Willow's requests 08:34Z and 08:36Z. ChatGPT review after owner reported Claude weekly limit: added regression coverage for exact opponent/clock binding, DST and explicit source denial. No model approval or weights changed. Resumed 2026-12-29 01:03Z after the Claude weekly limit; #1612 was reviewed and merged by ChatGPT.",
-      "next": "#1694 merged and live: goalie history complete, NFL inactives read again, first confirmed goalie from the backup. Follow-up moves the near-game pull to 22 minutes and uses single NHL scratches. Then read one live NBA pull for backup.confirmedTeams above 0.",
+      "next": "Accepted: live pull in run 53055896963 (2027-01-01T00:38Z) has backup.confirmedTeams NBA 4 and NHL 2, and 640 rows were rescored after it.",
       "prs": [
         1604,
         1606,
         1609,
         1612,
         1694
-      ]
+      ],
+      "releasedAt": "2027-01-01T06:18:30Z"
     },
     {
       "task": "SELLABLE-HIT-RATE-PLAN",
@@ -685,7 +692,7 @@
     },
     {
       "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-SUNDAY-0915-WINDOW-EXCEPTION / PREGAME-HOLDS-HEAP",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2026-12-29T01:08:00Z",
       "owner": "claude-models (scheduled run in project thread cmsg_01S5PbCBJAqXNKsBpuEK4wLyLGG2L289uiDRbMrgQT9EHv)",
       "branch": "claude/project-thread-adkvvc",
@@ -698,7 +705,8 @@
         "test/context-holds.test.cjs"
       ],
       "note": "Pregame context holds memory repair and exact-game NFL inactives. Last verified: NFL teammate history heap 1,802 to 77 MB on the committed archive with identical rows; 23 local tests pass. The stage where production ran out of memory was never logged, so the live fix is unproven.",
-      "next": "Memory repair accepted 2026-12-29: runs 52426399617 to 52436298728 green with holds_frozen. Still open: the exact-game NFL inactives part needs a game-day run."
+      "next": "Accepted: on the BAL at CIN game day, runs 53059690992 to 53066720132 read one NFL.com inactives article for both teams (14 names) and froze holds. Players not listed stay unknown, as the rule requires.",
+      "releasedAt": "2027-01-01T06:18:30Z"
     },
     {
       "task": "PRICE-EDGE (book consensus, line shopping, closing-line value, soft markets)",
@@ -714,7 +722,7 @@
         "docs/development-reports/2026-12-29-price-edge.md"
       ],
       "note": "Read only over existing archives; writes only morning/price-edge-v1 (one report and one flags file a day, never overwritten). No collector, provider request or paid usage. Thresholds were fixed before results and must not be tuned on them. Preview runs 51927044977 and 52425546184.",
-      "next": "Read the first scheduled run (19:40 UTC daily): it should log archive flags and report as archived, and bookClosing once near-game SportsGameOdds reads (#1694) exist. If this thread stops, everything needed is on main; nothing else is running."
+      "next": "First scheduled runs read: 52872144835 and 53065408581 archived flags and report, with bookClosing for NFL, NHL and NBA. At most 4 slates per slice, so no conclusion. Do not tune thresholds."
     },
     {
       "task": "RP-LIVE-LINEUPS-01 / RP-FULL-CONTEXT-MODEL-78 / FREE-LINEUP-RECEIPTS",
@@ -1640,29 +1648,28 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T03:23:25Z",
-    "task": "NFL season year in the daily scorecard and the morning evidence audit",
+    "at": "2027-01-01T06:18:30Z",
+    "task": "Acceptance review of open claims; no code change",
     "paths": [
-      "scripts/publish-safe-daily-grade.cjs",
-      "scripts/morning-prop-evidence-audit.cjs",
+      "coordination/claude-models.json",
       "docs/development-reports/2027-01-01-claude-models.md"
     ],
-    "branch": "claude/project-thread-6g5dpi",
-    "lastVerified": "Full local suite: 4,420 pass, 0 fail, 30 skipped. New tests fail on the old code.",
+    "branch": "claude/project-thread-emm28a",
+    "lastVerified": "Backlog 2027-01-01T05:46Z: 27,565 pending, none overdue. Seven claims released with production evidence.",
     "running": [],
-    "nextSafeStep": "January 1 after 03:50 PT: confirm the NFL freeze and grade use 2026 games and the BAL at CIN rows settle (#1826, #1729). January 2: confirm data/daily-grade-2027-01-01.json.",
+    "nextSafeStep": "January 1 after 03:50 PT: confirm the NFL freeze and grade use 2026 games and the BAL at CIN rows settle (#1826, #1729). January 2: confirm data/daily-grade-2027-01-01.json. Watch the paper-grade report job: 61 of its 90 minutes in run 53089122414.",
     "previous": {
-      "at": "2027-01-01T00:20:46Z",
-      "task": "Listed NBA starters as positive research claims",
+      "at": "2027-01-01T03:23:25Z",
+      "task": "NFL season year in the daily scorecard and the morning evidence audit",
       "paths": [
-        "scripts/collect-free-lineups.cjs",
-        "test/collect-free-lineups.test.cjs",
+        "scripts/publish-safe-daily-grade.cjs",
+        "scripts/morning-prop-evidence-audit.cjs",
         "docs/development-reports/2027-01-01-claude-models.md"
       ],
-      "branch": "claude/project-thread-dfyi7q",
-      "lastVerified": "Replay 53061079198 on the real archive: 28 of 28 teams, 0 holds.",
+      "branch": "claude/project-thread-6g5dpi",
+      "lastVerified": "Full local suite: 4,420 pass, 0 fail, 30 skipped. New tests fail on the old code.",
       "running": [],
-      "nextSafeStep": "After January 1, 00:00 PT: confirm NFL freezes and grades use 2026 games and kickingRecordedOpportunity is in the V5 report. #1729 after BAL at CIN."
+      "nextSafeStep": "January 1 after 03:50 PT: confirm the NFL freeze and grade use 2026 games and the BAL at CIN rows settle (#1826, #1729). January 2: confirm data/daily-grade-2027-01-01.json."
     }
   }
 }

@@ -95,3 +95,31 @@ playoff props would get no forecast and no grade. This comes from reading the co
 
 - After January 1, 03:50 PT: the first NFL freeze and grade must use 2026 games, and the BAL at CIN rows must settle under the stricter zero rule (#1729).
 - January 2: `data/daily-grade-2027-01-01.json` must be published.
+
+# 06:15 UTC run: claims checked against production, no code change
+
+Nothing was broken in this lane. Seven finished claims had waited for production evidence; it now exists and they are released.
+
+| Claim | Evidence |
+| --- | --- |
+| NFL weather venues | Runs 52739299662 and 52955359129: packet verified, 0 unmapped venues |
+| NHL pregame context after the break | Runs 53058387744 and 53073529555 captured again |
+| PrizePicks NHL capture after the break | 2,251 and 2,603 rows on December 31. The no-games skip was never exercised in production |
+| History validation runtime | Accepted December 24; January 1 runs take 11 to 27 minutes |
+| V5 live context | Snapshot 52993270611, 16,334 rows: position opportunity defense on 14,523, shared injury decision on 12,645, Underdog layer on 220. The new factor stays at weight 0 (at most 71 training rows) |
+| Free lineup backup | Run 53055896963 at 00:38 UTC: 4 NBA and 2 NHL teams confirmed, 640 rows rescored |
+| NFL inactives for the exact game | BAL at CIN, runs 53059690992 to 53066720132: one article, both teams, 14 names |
+
+## State
+
+- Backlog at 05:46 UTC: 27,565 pending, none overdue.
+- Red runs of the last day: one NFL history run lost its connection to GitHub (53087701096; 53089748446 passed 20 minutes later). The Neon props
+  intake passed twice (53085236426, 53095431138) after #1841 and #1843.
+- Most cancelled runs are waiting copies that a newer request replaced. Early-line scoring finishes in 35 to 47 minutes.
+- The paper-grade report job took 46 minutes in run 53072371393 and 61 in 53089122414. Its limit is 90.
+
+## Still open
+
+- After January 1, 03:50 PT: the first NFL freeze and grade must use 2026 games, and the BAL at CIN rows must settle (#1826, #1729).
+- January 2: `data/daily-grade-2027-01-01.json` must be published.
+- NFL playoffs: `cm-20270101-nfl-playoff-games` waits for chatgpt. First playoff games follow January 10.

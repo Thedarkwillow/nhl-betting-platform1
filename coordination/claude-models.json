@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T18:30:19Z",
+  "updatedAt": "2027-01-01T21:04:03Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1075,8 +1075,8 @@
         ".github/workflows/nfl-postseason-history.yml",
         "test/nfl-postseason.test.cjs",
         "test/test_nfl_postseason_history.py",
-    "scripts/morning-nfl-weather-paper.cjs (game type only)",
-    "test/morning-nfl-weather-paper.test.cjs",
+        "scripts/morning-nfl-weather-paper.cjs (game type only)",
+        "test/morning-nfl-weather-paper.test.cjs",
         "scripts/build-current-prop-nfl-rush-context.cjs (playoff merge in readDocs only)",
         "scripts/morning-paper-research.cjs (neutral-site venue only)",
         "scripts/evaluate-model-challengers.cjs (readGrades playoff filter only)",
@@ -1087,6 +1087,30 @@
       ],
       "note": "Playoff games go to their own archive, so chatgpt's regular-season collector, its 272-game check and its claimed paths are untouched. No frozen model, forecast or gate change.",
       "next": "Accept in three steps: the collector runs green on main (no_playoff_games_published until the bracket is known, about January 11); the first wild-card board gets NFL forecasts; the first wild-card grades settle and appear under postseason in data/model-qualification.json."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-04 / STANDARD-ROLE-SHAPE",
+      "status": "active",
+      "claimedAt": "2027-01-01T19:37:22Z",
+      "owner": "claude-models (project thread, Willow's request 2027-01-01 19:28Z: fix Standard accuracy and calibration, NFL first)",
+      "branch": "claude/project-thread-teyrlc",
+      "paths": [
+        "src/role-shape-model.cjs",
+        "scripts/evaluate-role-shape-model.cjs",
+        "test/role-shape-model.test.cjs",
+        ".github/workflows/role-shape-evaluation.yml",
+        "src/role-shape-rule.cjs",
+        "scripts/role-shape-forward.cjs",
+        "test/role-shape-forward.test.cjs",
+        ".github/workflows/role-shape-forward.yml",
+        "scripts/preview/early-line-edge.cjs (export load only)",
+        "docs/development-reports/2027-01-01-standard-role-shape.md"
+      ],
+      "note": "Research challenger only. Frozen V1-V4, V5, snapshot scoring and the qualification gate are not edited.",
+      "checkpoint": "Replay run 53188749571 read for NFL boards: strong leans 54.0% of 1,235 PrizePicks and 54.1% of 1,171 Underdog, Brier 0.259 against V1's 0.265, shrunk 0.2493. Rule nfl-role-shape-v1 is fixed for games from 2027-01-02. Next: after merge, confirm role-shape-forward.yml logs status frozen on January 2 at 07:55 PT (dispatch mode=freeze outside the protected windows if the cron is late), then read the first Tuesday report. Do not change the rule or slope. The NFL opening-line half of the replay is still queued.",
+      "prs": [
+        1855
+      ]
     }
   ],
   "handoffs": [

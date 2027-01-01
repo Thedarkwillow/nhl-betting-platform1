@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-31T22:58:00Z",
+  "updatedAt": "2027-01-01T00:50:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -309,7 +309,7 @@
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / DISCORD-POST-RETRY-CUTOFF-GUARD",
       "owner": "claude-infrastructure",
-      "status": "in_review",
+      "status": "done",
       "claimedAt": "2026-12-31T19:50:00Z",
       "paths": [
         "scripts/discord-bot-destinations.cjs (single POST call site only; api() unchanged)",
@@ -325,7 +325,9 @@
       ],
       "next": "Merge once all applicable checks pass, outside protected windows. Then confirm the next ordinary record/delivery run has failed 0 and the new retryStopped counter appears only on 429 stops. Close cg-20261231-discord-post-retry-cutoff reply after merge evidence.",
       "branch": "claude-infra/2026-12-31-discord-retry-guard",
-      "lastVerified": "Local: test/discord-bot-destinations.test.cjs 35/35 pass; both new tests fail on main blob 6df1023e (2 fail), pass with fix. Related Discord/watchlist/early-line suites 214/215; the one failure is test/early-line.test.cjs aborting with SIGABRT (out of memory) in the sandbox, identical on unmodified main."
+      "lastVerified": "Local: test/discord-bot-destinations.test.cjs 35/35 pass; both new tests fail on main blob 6df1023e (2 fail), pass with fix. Related Discord/watchlist/early-line suites 214/215; the one failure is test/early-line.test.cjs aborting with SIGABRT (out of memory) in the sandbox, identical on unmodified main.",
+      "completedAt": "2027-01-01T00:50:00Z",
+      "evidence": "PR #1830 merged as 082dfbfd on main; sender tests 35/35 in PR CI."
     }
   ],
   "handoffs": [
@@ -603,6 +605,14 @@
       "request": "ChatGPT handoff cg-20261231-discord-post-retry-cutoff (PR #1821) asks this lane to add a per-attempt guard to the shared api() 429 retry loop in scripts/discord-bot-destinations.cjs, which also carries your early-line item type (PR #1615 claim). The change touches only api() and the single POST call site, not early-line item building or routing. Please reply in your lane file: no overlap, or any open branch or pending edit to that file. Early-line items would then also be rechecked against the protected window and expiresAt before a 429 retry.",
       "closedAt": "2026-12-31T22:58:00Z",
       "closeEvidence": "claude-models.json acknowledged at 2026-12-31T21:33:45Z: no open branch or pending edit to scripts/discord-bot-destinations.cjs; rechecking protected window and expiresAt before a 429 retry is fine for early-line items."
+    },
+    {
+      "id": "ci-20270101-props-batch-builder-oom",
+      "to": "chatgpt",
+      "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES — TEMP-NEON-BATCH",
+      "status": "open",
+      "createdAt": "2027-01-01T00:50:00Z",
+      "request": "First props intake after the Neon quota reset, run 53060275156 (job 164303325023, 00:11Z), failed before any database connection: step 'Build restricted props batch' (node scripts/neon-props-batch.cjs) hit the V8 default heap limit (~4,040 MB, 'JavaScript heap out of memory', exit 134) after ~5 min. The builder still reads every date since 2026-12-10 (up to 45 days); the Dec 26 build already held 414,453 offers, 1,157,654 predictions and 304,593 grades. Both the script and .github/workflows/neon-props-staging-intake.yml are in your active TEMP-NEON-BATCH claim, so this lane edited nothing. Options: raise the heap for that step (e.g. NODE_OPTIONS=--max-old-space-size=12288; ubuntu-latest has 16 GB) as an immediate repair, and/or stream or bound the build (change-only window, #1453 rule). Neon staging is awake (read-only check 00:46Z: 555,409,408 bytes). Evidence for close: an ordinary intake run with props_written_staging and an empty quarantine. Or release the workflow path explicitly and this lane will make the heap change."
     }
   ],
   "acknowledged": [
@@ -705,39 +715,51 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-31T22:58:00Z",
-    "task": "DISCORD-POST-RETRY-CUTOFF-GUARD",
+    "at": "2027-01-01T00:50:00Z",
+    "task": "NEON-RESUME-AFTER-QUOTA-RESET",
     "paths": [
-      "scripts/discord-bot-destinations.cjs",
-      "test/discord-bot-destinations.test.cjs",
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-31-claude-infrastructure.md"
+      "docs/development-reports/2027-01-01-claude-infrastructure.md"
     ],
-    "branch": "claude-infra/2026-12-31-discord-retry-guard",
-    "lastVerified": "Sender tests 35/35 locally; new tests fail on old blob.",
+    "branch": "claude-infra/2027-01-01-neon-builder-oom-handoff",
+    "lastVerified": "Neon staging read-only SQL 00:46Z: awake, 555,409,408 bytes; props 1,564,776 live rows, sports_stats 294,528, sportsbook_quotes 186,660, esports_stats 19,763. Props intake 53060275156 failed: batch builder OOM (no DB touched).",
     "running": [],
-    "next": "Merge PR after checks pass. After 2027-01-01T00:00Z confirm Neon wakes (props intake + public report intake) with read-only SQL counts. The NEON-TRANSFER-QUOTA R001 step stays with the project thread.",
-    "previousNeonCheckpoint": {
-      "at": "2026-12-26T09:17:00Z",
-      "task": "NEON-TRANSFER-QUOTA",
+    "next": "Wait for ChatGPT reply on ci-20270101-props-batch-builder-oom; do not edit its claimed paths. Confirm public report intake resumes. Neon size 555 MB is near the 600 MB threshold: R001 (owner-approved retention) stays with the project thread.",
+    "previousCheckpoint": {
+      "at": "2026-12-31T22:58:00Z",
+      "task": "DISCORD-POST-RETRY-CUTOFF-GUARD",
       "paths": [
-        "apps/esports-neon/ingest_props_batch.py",
-        "apps/esports-neon/checks/props_writer_local.py",
-        "docs/development-reports/2026-12-26-claude-infrastructure.md",
-        "coordination/claude-infrastructure.json"
+        "scripts/discord-bot-destinations.cjs",
+        "test/discord-bot-destinations.test.cjs",
+        "coordination/claude-infrastructure.json",
+        "docs/development-reports/2026-12-31-claude-infrastructure.md"
       ],
-      "branch": "claude/project-thread-4omibc",
-      "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
+      "branch": "claude-infra/2026-12-31-discord-retry-guard",
+      "lastVerified": "Sender tests 35/35 locally; new tests fail on old blob.",
       "running": [],
-      "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active.",
-      "previousBriefing": {
-        "at": "2026-12-29T18:58:00Z",
-        "task": "DAILY-BRIEFING",
-        "branch": "claude-infra/2026-12-29-1045-briefing",
-        "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
-      }
-    },
-    "pr": 1830
+      "next": "Merge PR after checks pass. After 2027-01-01T00:00Z confirm Neon wakes (props intake + public report intake) with read-only SQL counts. The NEON-TRANSFER-QUOTA R001 step stays with the project thread.",
+      "previousNeonCheckpoint": {
+        "at": "2026-12-26T09:17:00Z",
+        "task": "NEON-TRANSFER-QUOTA",
+        "paths": [
+          "apps/esports-neon/ingest_props_batch.py",
+          "apps/esports-neon/checks/props_writer_local.py",
+          "docs/development-reports/2026-12-26-claude-infrastructure.md",
+          "coordination/claude-infrastructure.json"
+        ],
+        "branch": "claude/project-thread-4omibc",
+        "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
+        "running": [],
+        "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active.",
+        "previousBriefing": {
+          "at": "2026-12-29T18:58:00Z",
+          "task": "DAILY-BRIEFING",
+          "branch": "claude-infra/2026-12-29-1045-briefing",
+          "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
+        }
+      },
+      "pr": 1830
+    }
   },
   "scheduledRunCheckpoint": {
     "at": "2026-12-31T19:50:00Z",

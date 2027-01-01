@@ -81,3 +81,21 @@ test("the free feeds only fill teams PropLine does not confirm",()=>{
  a.deepEqual(out.slice(2).map(r=>[r.playerId,r.kind]),[["1","confirmed_goalie"],["5","available"]]);
  const teams=N.index([row("BOS","1","confirmed_goalie")],new Date(T).toISOString());a.equal([...teams.values()][0].lineup,false);
 });
+test("listed NBA starters are positive research claims with an exact clock, and any report against the five holds the team",async()=>{
+ const event={...nba,observedAt:at(-5)};
+ const run=async({date="2026-12-27T01:00Z",events=[event],n=()=>5}={})=>{
+  const x=memory();let t=T;const o={now:()=>t,delayMs:0,protectedWindow:()=>false,identity:async()=>events,fetcher:async u=>new Response(JSON.stringify(u.includes("/scoreboard")?{events:[espn("NY","BOS",{date})]}:u.includes("/teams/")?{athletes:athletes(u.includes("/teams/1/")?"NYK":"BOS")}:{entries:five(n())}))};
+  await F.collect(x,o);return {x,o,tick:()=>{t+=60000;}};};
+ const s=await run(),r=await F.listedStarters(s.x,at(1),[]);a.equal(r.teams,2);a.deepEqual(r.holds,{});
+ a.deepEqual(r.claims.filter(c=>c.team==="NYK").map(c=>c.playerId),["300","301","302","303","304"]);
+ a.ok(r.claims.every(c=>c.kind==="espn_listed_starter"&&c.source==="ESPN"&&c.researchOnly===true&&c.officialParticipationVerified===false&&/^[a-f0-9]{64}$/.test(c.sourceDigest)&&Date.parse(c.observedAt)<=Date.parse(c.retainedAt)));
+ await a.rejects(F.listedStarters(s.x,at(1)),/starter_reports_required/);a.equal((await F.listedStarters(s.x,at(-1),[])).teams,0);a.equal((await F.listedStarters(s.x,at(10),[])).teams,0);
+ const report=q=>({sport:"NBA",eventId:"22600444",startAt:START,team:"NYK",playerId:"300",kind:"out",retainedAt:at(0),...q});
+ for(const q of [{},{kind:"questionable"},{kind:"Doubtful"},{kind:"nba_not_listed_starter"},{kind:"nba_published_starter",playerId:"309"},{kind:"available",team:"BOS"},{kind:"available",startAt:at(60)}]){
+  const h=await F.listedStarters(s.x,at(1),[report(q)]);a.deepEqual(h.holds,{conflicting_report:1},JSON.stringify(q));a.deepEqual([...new Set(h.claims.map(c=>c.team))],["BOS"]);}
+ for(const q of [{playerId:"309"},{kind:"available"},{kind:"nba_published_starter"},{eventId:"1"},{retainedAt:at(5)}])a.equal((await F.listedStarters(s.x,at(1),[report(q)])).teams,2,JSON.stringify(q));
+ const only=async(o,why)=>{const q=await run(o),h=await F.listedStarters(q.x,at(1),[]);a.equal(h.teams,0);a.deepEqual(h.holds,{[why]:o.count??2});};
+ await only({date:"2026-12-27T01:10Z"},"start_not_exact");await only({events:[nba]},"identity_clock");await only({events:[event,{...event,eventId:"7"}],count:4},"event_not_unique");
+ await only({events:[{...event,roster:[...event.roster,{playerId:"300",name:"Other",team:"BOS",position:"C"},{playerId:"400",name:"Other",team:"NYK",position:"C"}]}]},"player_not_unique");
+ let n=5;const w=await run({n:()=>n});n=0;w.tick();await F.collect(w.x,w.o);a.equal((await F.listedStarters(w.x,at(1),[])).teams,0);
+});

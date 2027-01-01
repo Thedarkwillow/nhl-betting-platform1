@@ -1,6 +1,7 @@
 "use strict";
 const fs=require("node:fs"), path=require("node:path"),{createHash}=require("node:crypto");
 const ROOT=path.resolve(__dirname,"..");
+const postseason=require("../src/nfl-postseason.cjs");
 const DIR="research/pickfinder-public-nfl-v1/season";
 const hash=x=>createHash("sha256").update(x).digest("hex");
 const {NFL_STATS,nflScope}=require("../assets/current-prop-research.js");
@@ -39,7 +40,9 @@ function readDocs(root,years,{notAfter=null,allowMissing=false,cache=null}={}){
    m.set(d.season,{doc:d,digest:item.slice(0,64)});
  }
  if(!allowMissing&&years.some(y=>!m.has(y)))throw Error("One or more NFL archive seasons are unavailable.");
- return years.flatMap(y=>m.has(y)?[m.get(y)]:[]);
+ // Playoff games live in their own archive and join the season they belong to. A caller that needs regular-season games
+ // only can drop them with isPostseasonEvent() (src/nfl-postseason.cjs).
+ return years.flatMap(y=>m.has(y)?[postseason.merge(m.get(y),postseason.read(root,y,{notAfter,cache}))]:[]);
 }
 function project(items,seasons,market="rushing_yards",marketFormat=false){
  const scope=nflScope({sport:"NFL",market,period:"full_game"});

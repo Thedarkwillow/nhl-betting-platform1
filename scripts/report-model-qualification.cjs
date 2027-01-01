@@ -5,7 +5,7 @@ const {load}=require("./publish-paper-grade-performance.cjs");
 const {readSnapshots}=require("./challenger-pregame-snapshot.cjs");
 const {dayClock}=require("./public-morning-readiness.cjs");
 const Q=require("../src/model-qualification.cjs");
-const P=require("../src/v1-v5-paired-research.cjs"),C=require("../src/qualification-public-report.cjs");
+const P=require("../src/v1-v5-paired-research.cjs"),C=require("../src/qualification-public-report.cjs"),{isPostseasonRow}=require("../src/nfl-postseason.cjs");
 // V1-V5 on identical original-snapshot offers (research only). A production-size synthetic audit (31 snapshots, 263k
 // rows) held about 600 MB, so it runs only with that much heap free; it must never cost the qualification report itself.
 const PAIRED_HEAP_BYTES=1.2e9;
@@ -102,21 +102,23 @@ async function run(a,{now=()=>new Date(),phase=()=>{}}={}){
    const g=require("../src/morning-paper-calibration.cjs").grade({rows:offers},finals,new Date(t).toISOString());secondary.graded=g.filter(r=>r.outcome!=="pending").length;rows.push(...g);}}
  catch(e){secondary.status="secondary_grading_failed";secondary.reason=/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified";}
  phase("evaluate_start",{rows:rows.length,snapshots:snaps.length});
- const slices=Q.evaluate(snaps,rows,{now:t});phase("standard_bands_start",{slices:slices.length});
- const standardConfidenceBands=Q.pairedStandardBands(snaps,rows);phase("v4_v5_audit_start");
- const v4V5ConfidenceAudit=require("../src/v5-confidence-audit.cjs").audit(snaps,rows);phase("paired_cohort_start");
+ const slices=Q.evaluate(snaps,rows,{now:t}),postseason=Q.postseasonReport(snaps,rows,{now:t});
+ // Every audit below covers the regular season only, like the slices.
+ const regular=rows.some(isPostseasonRow)?rows.filter(r=>!isPostseasonRow(r)):rows;phase("standard_bands_start",{slices:slices.length,postseasonRows:postseason.gradedRows});
+ const standardConfidenceBands=Q.pairedStandardBands(snaps,regular);phase("v4_v5_audit_start");
+ const v4V5ConfidenceAudit=require("../src/v5-confidence-audit.cjs").audit(snaps,regular);phase("paired_cohort_start");
  // Original snapshots only: near-game rescores carry their own model labels and never enter the common cohort.
- const v1V5PairedResearch=pairedCohort(originals,rows);phase("offered_side_start");
- const offeredSideTierAudit=offeredSideAudit(originals,rows);phase("prior_profile_start");
- const v5PriorProfileResearch=await profileResearch(a,snaps,rows,t);phase("advanced_start");
- const v5AdvancedResearch=advancedResearch(snaps,rows,t);phase("esports_start");
+ const v1V5PairedResearch=pairedCohort(originals,regular);phase("offered_side_start");
+ const offeredSideTierAudit=offeredSideAudit(originals,regular);phase("prior_profile_start");
+ const v5PriorProfileResearch=await profileResearch(a,snaps,regular,t);phase("advanced_start");
+ const v5AdvancedResearch=advancedResearch(snaps,regular,t);phase("esports_start");
  // Esports title-specific models: separate archives and graders, research-only (no frozen esports reserve).
  let esports;try{esports=await require("./esports-qualification-reader.cjs").run(a,{now:t});}catch(e){esports={researchOnly:true,status:"esports_reader_failed",reason:/^[a-z_0-9]+$/.test(e?.message)?e.message:"unclassified"};}
  phase("report_build",{slices:slices.length});
  return {kind:"public_model_qualification_v1",generatedAt:new Date(t).toISOString(),researchOnly:true,modelApproved:false,gates:Q.GATES,
   rule:"Each (model revision, platform, tier, sport, market) qualifies independently, only from predictions archived before games (challenger-pregame-v1) and graded independently. No hit-probability thresholds. offeredPayout is informational: hit rate times the multiplier Underdog stated for the offered lean, to read against its lowest break-even of about 53.5% a pick. Goblin and Demon payouts are unknown.",
   independentlyCalibratedSlices:0,calibrationResearch:{slicesWithHoldout:slices.filter(s=>s.independentCalibration?.heldOut.rows>0).length,slicesWithCandidateFit:slices.filter(s=>s.independentCalibration?.prospectiveFit).length,slicesAwaitingReview:slices.filter(s=>s.independentCalibration?.status==="independent_review_required").length,approved:false},
-  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,qualifiedBeatingNeutral:slices.filter(s=>s.qualified&&s.beatsNeutral===true).length,qualifiedOnSettledSlates:slices.filter(s=>s.qualifiedOnSettledSlates===true).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,v1V5PairedResearch,offeredSideTierAudit,v5PriorProfileResearch,v5AdvancedResearch,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
+  snapshots:snaps.length-rescoreDocs,v5PregameRescores:rescoreDocs,qualifiedSlices:slices.filter(s=>s.qualified).length,qualifiedBeatingNeutral:slices.filter(s=>s.qualified&&s.beatsNeutral===true).length,qualifiedOnSettledSlates:slices.filter(s=>s.qualifiedOnSettledSlates===true).length,rejected:slices.rejected,byTier:Q.rollup(slices),slices,postseason,gradeSources,standardConfidenceBands,v4V5ConfidenceAudit,v1V5PairedResearch,offeredSideTierAudit,v5PriorProfileResearch,v5AdvancedResearch,esports,secondaryOddsApi:{platform:OT.PLATFORM,separateSlice:true,nativeOffersVerified:false,...secondary}};
 }
 // The complete report is retained immutably before any detail is left out of the public copy. An archive or readback
 // failure throws, so nothing is published that claims a retained original.

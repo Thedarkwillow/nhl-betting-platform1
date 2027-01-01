@@ -23,7 +23,7 @@ function select(bytes,identities,at){
  const candidates=new Map();
  for(const line of rows){
   const g=Object.fromEntries(names.map(n=>[n,line[headers.indexOf(n)]]));
-  if(g.game_type!=="REG"||!gameId(g.game_id)||g.game_id.slice(0,4)!==g.season||g.home_score!==""||g.away_score!=="")continue;
+  if(!["REG","WC","DIV","CON","SB"].includes(g.game_type)||!gameId(g.game_id)||g.game_id.slice(0,4)!==g.season||g.home_score!==""||g.away_score!=="")continue;
   const start=kickoff(g),delta=dt(start)-dt(at);
   if(!(delta>15*MIN&&delta<=72*H))continue;
   const m=identities.filter(e=>e.sport==="NFL"&&e.eventId===g.game_id&&dt(e.observedAt)<=dt(at)&&dt(e.startAt)===dt(start)&&

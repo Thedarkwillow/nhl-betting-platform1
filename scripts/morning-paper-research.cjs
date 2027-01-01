@@ -57,7 +57,7 @@ function history(root,at,{context=false,sport=null,retainFiles=true}={}){
       m.startsWith("receiving_")||m==="receptions"?"targets":m.startsWith("fg_")?"fg_att":m.startsWith("pat_")?"pat_att":null;
     const n=unit&&p.stats?.[unit];
     add("NFL",m,p.playerId,g.gameId,g.startAt,d.observedAt,v,context?{opponent:p.opponent,team:p.team,
-      venue:p.team===g.home?"home":p.team===g.away?"away":null,season:d.season,
+      venue:g.neutralSite===true?null:p.team===g.home?"home":p.team===g.away?"away":null,season:d.season,
       workload:Number.isSafeInteger(n)&&n>=0?{unit,value:n}:null}:null);
    }
   }

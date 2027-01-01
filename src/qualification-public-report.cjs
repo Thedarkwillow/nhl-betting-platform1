@@ -40,6 +40,7 @@ const STAGES=[
   const kept=g.filter(x=>x.market===null);return kept.length===g.length?r:{...r,v4V5ConfidenceAudit:{...r.v4V5ConfidenceAudit,groups:kept,marketGroupCount:g.length-kept.length}};}],
  ["slices repeated calibration values (kept once in calibrationResearch.sharedSliceValues)",shareCalibration],
  ["offeredSideTierAudit groups",r=>Array.isArray(r.offeredSideTierAudit?.groups)?{...r,offeredSideTierAudit:{...without(r.offeredSideTierAudit,"groups"),groupCount:r.offeredSideTierAudit.groups.length}}:r],
+ ["postseason slices",r=>r.postseason?.slices?.length?{...r,postseason:{...without(r.postseason,"slices"),sliceCount:r.postseason.slices.length}}:r],
  ["slices of unfrozen revisions below the row gate",belowRowGate]
 ];
 // One line per statistically qualified slice: exact identity, the side actually offered and calibration standing.

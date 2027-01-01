@@ -1,0 +1,80 @@
+name: NFL playoff history (separate archive)
+on:
+  pull_request:
+    paths: &paths ['scripts/nfl-postseason-history.py','test/test_nfl_postseason_history.py','src/nfl-postseason.cjs','test/nfl-postseason.test.cjs','scripts/public-nfl-native-history.py','.github/workflows/nfl-postseason-history.yml']
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+  schedule:
+    # January and February only. 02:52 is before the 03:50 grade; the others follow the day's games and source updates.
+    - cron: '52 2,11,16,22 * 1,2 *'
+      timezone: America/Los_Angeles
+permissions:
+  contents: read
+concurrency:
+  group: nfl-postseason-history-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          python3 -m unittest discover -s test -p test_nfl_postseason_history.py
+          node --test test/nfl-postseason.test.cjs
+  collect:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      # Exits 1 inside the protected Pacific capture windows (05:50-07:40 and 08:50-10:40), when nothing may be pushed.
+      OPEN: 'n=$((10#$(TZ=America/Los_Angeles date +%H%M))); ! { [ $n -ge 550 ] && [ $n -le 740 ] || [ $n -ge 850 ] && [ $n -le 1040 ]; }'
+    steps:
+      - id: window
+        run: if bash -c "$OPEN"; then echo open=true >> "$GITHUB_OUTPUT"; else echo '{"status":"protected_window_skip"}'; fi
+      - if: steps.window.outputs.open == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - if: steps.window.outputs.open == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.window.outputs.open == 'true'
+        run: python -m pip install --quiet 'nflreadpy>=0.1,<2'
+      - if: steps.window.outputs.open == 'true'
+        run: python scripts/nfl-postseason-history.py
+      - name: Commit new immutable playoff evidence
+        if: steps.window.outputs.open == 'true'
+        run: |
+          set -euo pipefail
+          dir=research/pickfinder-public-nfl-v1/postseason
+          test -d "$dir" || exit 0
+          git add -f "$dir"
+          git diff --cached --quiet && exit 0
+          test -z "$(git diff --cached --name-only --diff-filter=CDMRTUXB)"
+          git config user.name 'Public NFL evidence'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm 'Archive attributed NFL playoff history'
+          for i in 1 2 3 4 5 6; do
+            bash -c "$OPEN" || { echo '{"status":"protected_window_before_push"}'; exit 0; }
+            git pull --quiet --rebase origin main
+            if git push --quiet origin HEAD:main; then
+              git fetch --quiet origin main
+              git merge-base --is-ancestor HEAD FETCH_HEAD
+              echo '{"status":"playoff_archive_pushed"}'
+              exit 0
+            fi
+            sleep "$((2*i))"
+          done
+          exit 1

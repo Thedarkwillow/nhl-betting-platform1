@@ -6,6 +6,7 @@
 // zero; calibration error (binned) <= 0.05. No hit-probability thresholds; no payout ranking (offeredPayout is
 // informational only).
 const dt=Date.parse;
+const {isPostseasonRow}=require("./nfl-postseason.cjs");
 const ptDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
 const pacificSlate=at=>ptDay.format(new Date(at));
 const gradeJoinKey=r=>JSON.stringify([r.platform,r.offerId,r.asOf]);
@@ -89,7 +90,8 @@ const OPEN_SLATE_MS=3*864e5;
 const slateScope=(x,slate)=>JSON.stringify([x.platform,x.tier??"standard",x.sport,x.market,slate]);
 // snapshots: [{readbackAt, rows:[{platform,sport,market,tier,offerId,asOf,startAt,pHigher:{v1..v4}}]}]; grades: graded rows.
 const r4=v=>Math.round(v*1e4)/1e4;
-function evaluate(snapshots,grades,{now=Date.now()}={}){
+// NFL playoff grades never enter a regular-season slice; postseason:true scores them alone.
+function evaluate(snapshots,grades,{now=Date.now(),postseason=false}={}){
  // Every grade row is kept with its status so each archived prediction that does not count is classified, never
  // silently dropped. Identity must agree on sport, market and line whenever both sides record them.
  const g=indexGrades(grades);
@@ -102,7 +104,8 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
   if(!(dt(x.asOf)<=dt(s.readbackAt))){bump(x,"invalidArchiveClock");continue;}
   const v=g.get(key);if(!v){bump(x,"missingGrade");waiting(x);continue;}
   if(v.conflict){bump(x,"gradeConflict");continue;}
-  const r=v.row,identity=gradeIdentityReason(x,r);
+  const r=v.row;if(isPostseasonRow(r)!==postseason){bump(x,postseason?"regularSeason":"postseason");continue;}
+  const identity=gradeIdentityReason(x,r);
   if(identity){bump(x,identity);continue;}
   const reason=gradeOutcomeReason(x,r);if(reason){bump(x,reason);if(reason==="pending")waiting(x);continue;}
   // Use only the archived baseline, or the secondary threshold's own pregame historical frequency.
@@ -160,6 +163,13 @@ function evaluate(snapshots,grades,{now=Date.now()}={}){
    brierDiffVsNeutral:n50?{mean:Math.round(n50.mean*1e5)/1e5,ci95:n50.ci95.map(v=>Math.round(v*1e5)/1e5)}:null,beatsNeutral:n50?n50.ci95[1]<0:null,qualified,qualifiedOnSettledSlates,
    independentCalibration:require("./model-independent-calibration.cjs").evaluate(xs.flatMap(x=>x.calibration?[{p:x.p,...x.calibration}]:[]),{asOf:now})});}
  out.sort((a,b)=>b.rows-a.rows);Object.defineProperty(out,"rejected",{value:rejected});return out;
+}
+// Playoff results by slice, informational only: too few slates ever exist for the gate, so none is applied or reported.
+function postseasonReport(snapshots,grades,{now=Date.now()}={}){
+ const rows=grades.filter(isPostseasonRow);
+ const slices=rows.length?evaluate(snapshots,rows,{now,postseason:true}).map(s=>Object.fromEntries(
+  ["model","modelRevision","platform","tier","sport","market","slates","rows","brier","historicalBrier","modelHitRate","historicalHitRate","alwaysHigherHitRate","offeredLean"].map(k=>[k,s[k]]))):[];
+ return {researchOnly:true,modelApproved:false,rule:"NFL playoff forecasts only. They are kept out of every regular-season slice, audit and gate.",gradedRows:rows.length,slices};
 }
 // What the offered lean was worth: hit rate times Underdog's stated multiplier. A 0.75x pick must win more often than a
 // 1x pick, so a hit rate on priced lines means little alone. PrizePicks states no payout for Goblin and Demon lines, so
@@ -257,6 +267,6 @@ function pairedStandardBands(snapshots,grades){
  }
  return {researchOnly:true,modelApproved:false,selection:"earliest timely same-snapshot V3/V5 per offer threshold and event clock; rank absolute probability distance from 0.5 within Pacific game slate and exact revision/platform/sport/market; ceil quota, stable offer tie-break; outcomes never select rows",comparison:"all four directions on identical independently decided selections with verified available Standard sides and pregame historical baseline; missing grades/side evidence remain held; Wilson intervals descriptive, not slate-clustered qualification",groups:out};
 }
-module.exports={evaluate,statedPayout,rollup,GATES,ece,clusteredDiff,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
+module.exports={postseasonReport,evaluate,statedPayout,rollup,GATES,ece,clusteredDiff,gradeJoinKey,gradeIdentityReason,gradeOutcomeReason,baselineOf,indexGrades,conflictingGrades,terminal,pacificSlate,pairedStandardBands};
 
 

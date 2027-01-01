@@ -8,7 +8,8 @@ const report=(pad=10)=>({kind:"public_model_qualification_v1",generatedAt:at,res
  slices:[slice(0),slice(1,true)],standardConfidenceBands:{groups:[{market:"points",candidates:5,bands:["s".repeat(pad)]}]},
  v4V5ConfidenceAudit:{groups:[{market:null,bands:["n".repeat(pad)],live:{rows:9,factors:{last5:1}}},{market:"points",bands:["p".repeat(pad)],live:{rows:4,factors:{last5:"f".repeat(pad)}}}]},
  v5PriorProfileResearch:{status:"research_evaluated",results:["q".repeat(pad)]},v5AdvancedResearch:{status:"research_evaluated",results:["r".repeat(pad)]},v1V5PairedResearch:{status:"complete",groups:["g".repeat(pad)]},
- offeredSideTierAudit:{status:"complete",totals:{offers:1},groups:["o".repeat(pad)]}});
+ offeredSideTierAudit:{status:"complete",totals:{offers:1},groups:["o".repeat(pad)]},
+ postseason:{gradedRows:1,slices:["w".repeat(pad)]}});
 const memory=()=>{const m=new Map();return {m,putIfAbsent:async(k,b)=>m.has(k)?false:(m.set(k,b),true),read:async k=>m.get(k)};};
 
 test("a report that fits keeps every section and names the archived original",async()=>{
@@ -27,7 +28,7 @@ test("an oversized report the publisher refuses becomes publishable, with slices
  for(const k of ["gates","rejected","byTier","qualifiedSlices","modelApproved"])a.deepEqual(p[k],r[k]);
  a.equal(p.v4V5ConfidenceAudit.groups[0].bands.length,1);a.equal(p.v4V5ConfidenceAudit.groups.length,1);a.equal(p.v4V5ConfidenceAudit.marketGroupCount,1);
  const shared=p.calibrationResearch.sharedSliceValues;a.deepEqual(p.slices.map(s=>({...s,independentCalibration:{...shared,...s.independentCalibration}})),r.slices);
- a.equal(p.standardConfidenceBands.groups[0].candidates,5);a.equal(p.v5PriorProfileResearch.resultCount,1);a.equal(p.v5AdvancedResearch.resultCount,1);a.equal(p.v1V5PairedResearch.groupCount,1);a.equal(p.offeredSideTierAudit.groupCount,1);a.equal(p.offeredSideTierAudit.totals.offers,1);
+ a.equal(p.standardConfidenceBands.groups[0].candidates,5);a.equal(p.v5PriorProfileResearch.resultCount,1);a.equal(p.v5AdvancedResearch.resultCount,1);a.equal(p.v1V5PairedResearch.groupCount,1);a.equal(p.offeredSideTierAudit.groupCount,1);a.equal(p.offeredSideTierAudit.totals.offers,1);a.deepEqual(p.postseason,{gradedRows:1,sliceCount:1});
  a.deepEqual(p.fullReport.omittedFromPublicCopy,C.STAGES.map(([name])=>name).slice(0,-1),"nothing here is below the row gate");
 });
 test("detail is removed only as far as needed",()=>{

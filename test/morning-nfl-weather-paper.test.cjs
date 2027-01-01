@@ -77,3 +77,7 @@ t("venue registry maps the exact 2026 schedule names for Kansas City and Buffalo
  // The pre-2026 Buffalo building is a different location and stays unmapped.
  a.equal((await run("2026_12_NYJ_BUF","BUF","NYJ","BUF00","New Era Field")).r.unmappedVenue,1);
 });
+t("playoff games get kickoff weather; preseason games do not",()=>{
+ const as=type=>m.select(Buffer.from(CSV.replaceAll(",REG,",","+type+",")),ids,obs).length,regular=as("REG");
+ a.ok(regular>0);for(const round of ["WC","DIV","CON","SB"])a.equal(as(round),regular);a.equal(as("PRE"),0);
+});

@@ -153,5 +153,5 @@ async function main(){
  console.log(JSON.stringify({kind:"early_line_edge_preview_v2",at:new Date(now).toISOString(),start,split,counts}));
  for(const [k,v] of Object.entries(report(rows,{split})))console.log(JSON.stringify({slice:k,...v}));
 }
-module.exports={clustered,pick,card,slice,report,NHL_RULE,fixedRulePicks,judge,fixedRuleReport,byDay};
+module.exports={load,clustered,pick,card,slice,report,NHL_RULE,fixedRulePicks,judge,fixedRuleReport,byDay};
 if(require.main===module)main().catch(e=>{console.error(JSON.stringify({status:"early_line_edge_preview_failed",reason:String(e?.message??"").replace(/[^A-Za-z0-9 _.:-]/g,"").slice(0,160)}));process.exitCode=1;});

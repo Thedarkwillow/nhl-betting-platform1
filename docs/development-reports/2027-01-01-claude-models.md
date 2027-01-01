@@ -195,7 +195,7 @@ Handed to chatgpt (`cm-20270101-nfl-playoff-role-context`): past starters, posit
 
 ## Other checks
 
-- #1847: the tier report (53143781674) and V3 report (53160366204) published. V4 report 53182271472 is queued.
+- #1847 accepted: the tier (53143781674), V3 (53160366204) and V4 (53182271472) reports published on the new code.
 - The playoff collector passed on main (run 53184608329).
 - Backlog at 20:22 UTC: 23,204, all games that have not started. 121 slices pass the gates, 72 beat 50%, 0 are calibrated.
 - Still open: `data/daily-grade-2027-01-01.json` on January 2 (#1842).

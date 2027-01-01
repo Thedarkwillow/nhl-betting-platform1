@@ -1049,7 +1049,7 @@
     },
     {
       "task": "RP-EVAL-RUNTIME-TIMEOUTS / PART-UPLOAD-RETRY",
-      "status": "active",
+      "status": "released",
       "claimedAt": "2027-01-01T12:17:29Z",
       "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
       "branch": "claude/project-thread-jfwafj",
@@ -1061,7 +1061,7 @@
         "docs/development-reports/2027-01-01-claude-models.md"
       ],
       "note": "Tier run 53096194536 published nothing because one scored part lost its connection while the upload was finalized (ECONNRESET). Each scored part now retries its upload once. No model, forecast, grade or gate change.",
-      "next": "Tier report 53143781674 and V3 report 53160366204 published on merged code. Release when V4 report 53182271472 (queued behind V3 and V5) publishes."
+      "next": "Accepted: tier 53143781674, V3 53160366204 and V4 53182271472 reports published on merged code. Claim released."
     },
     {
       "task": "RP-CURRENT-01 / RP-PENDING-BACKLOG-128 / NFL-PLAYOFF-GAMES",
@@ -1087,6 +1087,30 @@
       ],
       "note": "Playoff games go to their own archive, so chatgpt's regular-season collector, its 272-game check and its claimed paths are untouched. No frozen model, forecast or gate change.",
       "next": "Accept in three steps: the collector runs green on main (no_playoff_games_published until the bracket is known, about January 11); the first wild-card board gets NFL forecasts; the first wild-card grades settle and appear under postseason in data/model-qualification.json."
+    },
+    {
+      "task": "RP-FULL-CONTEXT-MODEL-78 / NFL-04 / STANDARD-ROLE-SHAPE",
+      "status": "active",
+      "claimedAt": "2027-01-01T19:37:22Z",
+      "owner": "claude-models (project thread, Willow's request 2027-01-01 19:28Z: fix Standard accuracy and calibration, NFL first)",
+      "branch": "claude/project-thread-teyrlc",
+      "paths": [
+        "src/role-shape-model.cjs",
+        "scripts/evaluate-role-shape-model.cjs",
+        "test/role-shape-model.test.cjs",
+        ".github/workflows/role-shape-evaluation.yml",
+        "src/role-shape-rule.cjs",
+        "scripts/role-shape-forward.cjs",
+        "test/role-shape-forward.test.cjs",
+        ".github/workflows/role-shape-forward.yml",
+        "scripts/preview/early-line-edge.cjs (export load only)",
+        "docs/development-reports/2027-01-01-standard-role-shape.md"
+      ],
+      "note": "Research challenger only. Frozen V1-V4, V5, snapshot scoring and the qualification gate are not edited.",
+      "checkpoint": "Replay run 53188749571 read for NFL boards: strong leans 54.0% of 1,235 PrizePicks and 54.1% of 1,171 Underdog, Brier 0.259 against V1's 0.265, shrunk 0.2493. Rule nfl-role-shape-v1 is fixed for games from 2027-01-02. Next: after merge, confirm role-shape-forward.yml logs status frozen on January 2 at 07:55 PT (dispatch mode=freeze outside the protected windows if the cron is late), then read the first Tuesday report. Do not change the rule or slope. The NFL opening-line half of the replay is still queued.",
+      "prs": [
+        1855
+      ]
     },
     {
       "task": "RP-CURRENT-01 / NFL-PLAYOFF-CONTEXT",
@@ -1744,10 +1768,9 @@
     "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,210 results read; all 66,144 regular-season results of 2025 unchanged. Backlog 20:22Z: 23,204, none overdue. 121 slices pass, 72 beat 50%, 0 calibrated.",
     "running": [
       "V3 report 53182225850",
-      "V5 report 53194208236",
-      "V4 report 53182271472 (queued)"
+      "V5 report 53194208236"
     ],
-    "nextSafeStep": "Check V4 report 53182271472 and data/daily-grade-2027-01-01.json on January 2 (#1842).",
+    "nextSafeStep": "Check data/daily-grade-2027-01-01.json on January 2 (#1842).",
     "previous": {
       "at": "2027-01-01T18:30:19Z",
       "task": "Archive NFL playoff games and keep their evaluation separate",

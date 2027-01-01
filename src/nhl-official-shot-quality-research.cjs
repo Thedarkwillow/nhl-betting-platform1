@@ -101,8 +101,8 @@ function scoreShots(game,trained){
 }
 // Separate archive-date chronological replay. It proves only retrospective
 // model behavior, NOT that the evidence was available before past games.
-// No synthetic receipt clocks, no model weighting or player-level export.
-function retrospective(games,asOf){
+// No synthetic receipt clocks, no model weighting or public player-level export.
+function retrospective(games,asOf,{onFullyScoredGame=null}={}){
  const unique=new Map(),conflicts=new Set();
  for(const g of games){
   if(g.kind!=="nhl_official_shot_quality_research_v1"||!hash(g.boxDigest)||!hash(g.pbpDigest)||!g.completeCoordinates||!g.completeAttempts||!Array.isArray(g.shots)||!(dt(g.startAt)<dt(g.readbackAt)&&dt(g.readbackAt)<dt(asOf)))continue;
@@ -118,7 +118,11 @@ function retrospective(games,asOf){
   // Training dates precede the whole target UTC day. The model is fitted
   // at the real archive cutoff, not falsely stamped at an earlier day.
   const trained=fit(prior,asOf);let tested=false;
-  if(trained)for(const g of batch){if(trained.events.has(g.eventId))continue;const scored=scoreShots(g,trained);if(!scored)continue;tested=true;out.testGames++;out.testShots+=scored.n;out.excludedShots+=scored.excluded;brier+=scored.brier*scored.n;baseline+=scored.baselineBrier*scored.n;}
+  if(trained)for(const g of batch){if(trained.events.has(g.eventId))continue;const scored=scoreShots(g,trained);if(!scored)continue;tested=true;out.testGames++;out.testShots+=scored.n;out.excludedShots+=scored.excluded;brier+=scored.brier*scored.n;baseline+=scored.baselineBrier*scored.n;
+   // Only an internal current-cutoff research consumer receives full-game scores.
+   // The default retrospective report remains aggregate-only and nonprospective.
+   if(onFullyScoredGame&&scored.excluded===0&&scored.n===g.shots.length)onFullyScoredGame(g,scored);
+  }
   if(tested)out.testDays++;
   prior.push(...batch);
  }
@@ -126,3 +130,4 @@ function retrospective(games,asOf){
  return out;
 }
 module.exports={parse,fit,score,retrospective};
+

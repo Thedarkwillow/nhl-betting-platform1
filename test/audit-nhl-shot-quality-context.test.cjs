@@ -212,3 +212,42 @@ test("multi-packet reader independently rejects a relabelled primary pointer as 
  a.equal((await A.readProfiles(f.arc,"2026-12-21T12:11:00Z")).digest,first.digest);
  await a.rejects(A.readProfiles(f.arc,"2026-12-21T12:11:00Z",{maxPackets:3}),/shot_profile_extra_scope_contract/);
 });
+
+
+test("current archive cross-fit xG is separately stamped, uses only fully reconciled shots from earlier-day training, and is never historical pregame xG",()=>{
+ const gs=Array.from({length:36},(_,i)=>game(i,{
+  roster:[{id:10,team:1,unblocked:100,blocked:0,missed:0},{id:11,team:1,unblocked:0,blocked:0,missed:0},{id:20,team:2,unblocked:0,blocked:0,missed:0}],
+  shots:Array.from({length:100},(_,j)=>({playerId:10,teamId:1,goal:j%10===0?1:0,goalieId:21,distance:j%2?30:10,angle:0,highDangerGeometry:j%2===0}))
+ }));
+ // Six later days, but the last has unresolved goalie attribution.
+ gs[35].shots[0].goalieId=null;
+ const x=A.summarize(gs,t),p=x.profiles.find(q=>q.playerId==="10"),z=x.profiles.find(q=>q.playerId==="11");
+ a.equal(x.summary.chronologicalXgProfiles,0);
+ a.equal(p.chronologicalXgPerGame,null);
+ a.equal(x.summary.currentArchiveCrossFitXgFullyReconciledGames,5);
+ a.equal(p.currentArchiveCrossFitXgResearch.games,5);
+ a.equal(p.currentArchiveCrossFitXgResearch.sourceReadbackCutoff,t);
+ a.equal(p.currentArchiveCrossFitXgResearch.historicalPregameEvidence,false);
+ a.equal(p.currentArchiveCrossFitXgResearch.modelApproved,false);
+ a.deepEqual(p.currentArchiveCrossFitXgResearch.eventIds,gs.slice(30,35).map(g=>g.eventId));
+ a.ok(p.currentArchiveCrossFitXgResearch.xgPerGame>0);
+ a.equal(z.currentArchiveCrossFitXgResearch.xgPerGame,0);
+ // A receipt written after the current cutoff cannot supply a fifth game.
+ gs[34].readbackAt="2026-12-22T00:00:00Z";
+ a.equal(A.summarize(gs,t).profiles.find(q=>q.playerId==="10").currentArchiveCrossFitXgResearch,undefined);
+});
+
+test("current cross-fit research packet is readable only after actual archive publication",async()=>{
+ const f=fixture(35);
+ f.values.splice(0,f.values.length,...Array.from({length:35},(_,i)=>game(i,{
+  roster:[{id:10,team:1,unblocked:100,blocked:0,missed:0},{id:11,team:1,unblocked:0,blocked:0,missed:0},{id:20,team:2,unblocked:0,blocked:0,missed:0}],
+  shots:Array.from({length:100},(_,j)=>({playerId:10,teamId:1,goal:j%10===0?1:0,goalieId:21,distance:j%2?30:10,angle:0,highDangerGeometry:j%2===0}))
+ })));
+ const written=await A.run(f.arc,f.values,{clock,store:f.store,read:f.read});
+ a.ok(written.digest);
+ a.equal(await A.readProfiles(f.arc,t),null);
+ const p=await A.readProfiles(f.arc,"2026-12-21T12:01:00Z");
+ a.equal(p.digest,written.digest);
+ a.equal(p.profiles.find(x=>x.playerId==="10").currentArchiveCrossFitXgResearch.games,5);
+ a.equal(p.profiles.find(x=>x.playerId==="10").chronologicalXgPerGame,null);
+});

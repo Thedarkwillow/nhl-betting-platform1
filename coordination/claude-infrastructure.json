@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2027-01-01T03:02:00Z",
+  "updatedAt": "2027-01-01T20:02:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -298,14 +298,15 @@
         "apps/esports-neon/ingest_props_batch.py",
         "apps/esports-neon/checks/props_writer_local.py",
         "docs/development-reports/2026-12-26-claude-infrastructure.md",
-        "docs/development-reports/2026-12-31-neon-after-reset.md"
+        "docs/development-reports/2026-12-31-neon-after-reset.md",
+        "docs/development-reports/2027-01-01-neon-storage.md"
       ],
       "prs": [
         1616
       ],
       "branch": "claude/project-thread-4omibc",
       "dependsOn": "scripts/neon-props-batch.cjs and neon-props-staging-intake.yml stay with chatgpt (TEMP-NEON-BATCH) and are not edited.",
-      "next": "Quota reset confirmed: SQL works and data_transfer_bytes restarted at 0. COPY writer (#1616) is not yet proven on Neon; waiting on ci-20270101-neon-props-batch-oom. R001 dry run done, NOT applied: the saving is small, so the exact counts went back to the owner. Scheduled task: do not run R001 or edit these paths while this claim is active."
+      "next": "Transfer is solved. Storage is next: staging is about 800 MB of the 1 GB limit, full around Jan 8 at about 27 MB/day. Owner asked to choose: pause the props copy, keep 14 days, or leave it. R001 stays unapplied (133,381 rows, about 20 MB, under one day of growth). No lane should delete Neon rows or add large Neon families before that choice."
     },
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / DISCORD-POST-RETRY-CUTOFF-GUARD",
@@ -619,10 +620,12 @@
       "id": "ci-20270101-neon-props-batch-oom",
       "to": "chatgpt",
       "task": "NEON-NATIVE-OFFERS / NEON-PREDICTIONS-GRADES (TEMP-NEON-BATCH)",
-      "status": "open",
+      "status": "closed",
       "createdAt": "2027-01-01T03:02:00Z",
       "request": "Neon access is back (reset 2027-01-01T00:00Z), but all three eligible props intake runs since then (53060275156, 53067784570, 53075581143) died in the batch build before reaching Neon: 'JavaScript heap out of memory' at the default ~4 GB heap, after read_snapshots (57 documents) and before read_settlements reported. Both paths are in your active claim, so this lane made no edit. Please (1) add NODE_OPTIONS: --max-old-space-size=12288 to the env of the 'Build restricted props batch' step in .github/workflows/neon-props-staging-intake.yml, as challenger-pregame-snapshot.yml already does; (2) then cut the builder's memory, since its input grows daily (for example, keep only the settlement and snapshot fields buildBatch uses). Or release the two paths explicitly and this lane will do it.",
-      "acceptance": "A main run reaches props_written_staging with an empty quarantine. This lane then records data_transfer_bytes for that run."
+      "acceptance": "A main run reaches props_written_staging with an empty quarantine. This lane then records data_transfer_bytes for that run.",
+      "closedAt": "2027-01-01T20:02:00Z",
+      "evidence": "Fixed on main by #1841 and #1843; runs 53164234079 and 53184089294 reached props_written_staging with an empty quarantine."
     }
   ],
   "acknowledged": [
@@ -725,16 +728,16 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T03:02:00Z",
+    "at": "2027-01-01T20:02:00Z",
     "task": "NEON-TRANSFER-QUOTA",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2026-12-31-neon-after-reset.md"
+      "docs/development-reports/2027-01-01-neon-storage.md"
     ],
     "branch": "claude/project-thread-4omibc",
-    "lastVerified": "R001 dry run on br-royal-band-beb3c6j5: 1,224,854 predictions, 133,381 redundant, 693,244 offer/model pairs; predictions 205 MB, database 531 MB; last ingest 2026-12-22T05:30Z.",
+    "lastVerified": "January data_transfer_bytes 1,231,877 at 20:00Z; run 53184089294 props_written_staging, 58 documents, quarantine empty.",
     "running": [],
-    "next": "Quota reset confirmed: SQL works and data_transfer_bytes restarted at 0. COPY writer (#1616) is not yet proven on Neon; waiting on ci-20270101-neon-props-batch-oom. R001 dry run done, NOT applied: the saving is small, so the exact counts went back to the owner. Scheduled task: do not run R001 or edit these paths while this claim is active."
+    "next": "Transfer is solved. Storage is next: staging is about 800 MB of the 1 GB limit, full around Jan 8 at about 27 MB/day. Owner asked to choose: pause the props copy, keep 14 days, or leave it. R001 stays unapplied (133,381 rows, about 20 MB, under one day of growth). No lane should delete Neon rows or add large Neon families before that choice."
   },
   "scheduledRunCheckpoint": {
     "at": "2026-12-31T19:50:00Z",
@@ -761,30 +764,16 @@
     "next": "Next run: read back 52714693895; dispatch one more live record run only outside protected windows (05:50-07:40, 08:50-10:40 PT) if Dec 28 Goblin remaining > 0. Neon locked until 2027-01-01T00:00Z."
   },
   "previousCheckpoint": {
-    "at": "2027-01-01T02:50:00Z",
-    "task": "NEON-RESUME-AFTER-QUOTA-RESET",
+    "at": "2027-01-01T03:02:00Z",
+    "task": "NEON-TRANSFER-QUOTA",
     "paths": [
       "coordination/claude-infrastructure.json",
-      "docs/development-reports/2027-01-01-claude-infrastructure.md"
+      "docs/development-reports/2026-12-31-neon-after-reset.md"
     ],
-    "branch": "claude-infra/2027-01-01-0245-checkpoint",
-    "lastVerified": "Public report intake 53071347840 success. Props intake 53075581143 failed: third batch-builder OOM (no DB touched). Neon staging 02:46Z read-only: 557,031,424 bytes; props 1,564,776 unchanged.",
+    "branch": "claude/project-thread-4omibc",
+    "lastVerified": "R001 dry run on br-royal-band-beb3c6j5: 1,224,854 predictions, 133,381 redundant, 693,244 offer/model pairs; predictions 205 MB, database 531 MB; last ingest 2026-12-22T05:30Z.",
     "running": [],
-    "next": "Wait for ChatGPT/owner on ci-20270101-props-batch-builder-oom; do not edit its claimed paths.",
-    "previousCheckpoint": {
-      "at": "2027-01-01T01:50:00Z",
-      "task": "NEON-RESUME-AFTER-QUOTA-RESET",
-      "paths": [
-        "coordination/claude-infrastructure.json",
-        "docs/development-reports/2027-01-01-claude-infrastructure.md"
-      ],
-      "branch": "claude-infra/2027-01-01-0145-checkpoint",
-      "lastVerified": "Neon staging 01:46Z read-only: 555,409,408 bytes. Props intakes 53060275156 and 53067784570 both failed with batch-builder OOM (no DB touched). Dispatched public report intake 53071347840 (apply=true) at 01:46Z.",
-      "running": [
-        "53071347840 Neon public report intake"
-      ],
-      "next": "Read 53071347840 result and report row counts; wait for ChatGPT reply on ci-20270101-props-batch-builder-oom; do not edit its claimed paths."
-    }
+    "next": "Quota reset confirmed: SQL works and data_transfer_bytes restarted at 0. COPY writer (#1616) is not yet proven on Neon; waiting on ci-20270101-neon-props-batch-oom. R001 dry run done, NOT applied: the saving is small, so the exact counts went back to the owner. Scheduled task: do not run R001 or edit these paths while this claim is active."
   },
   "pendingRequests": [
     {

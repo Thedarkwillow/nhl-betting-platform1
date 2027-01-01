@@ -149,3 +149,29 @@ scoring in that job and the work of the other six were lost.
 - The next tier, V3 and V4 reports must publish on the new code.
 - The January 1, 06:00 PT NFL freeze, the 64 BAL at CIN rows, and `data/daily-grade-2027-01-01.json` on January 2.
 - NFL playoffs: `cm-20270101-nfl-playoff-games` still waits for chatgpt.
+
+# 18:15 UTC run: NFL playoff games
+
+The NFL archive keeps regular-season games only. From the first playoff board (about January 12) no NFL offer would have found its game, so there
+would have been no forecasts and no grades. This run closes that gap without touching the regular-season collector.
+
+- `scripts/nfl-postseason-history.py` archives playoff games (wild card to Super Bowl) in a separate folder with the same identity, clock and
+  regression checks. It runs four times a day in January and February, outside the capture windows, from free nflverse data.
+- The shared reader joins those games to their season, so offer matching, forecasts and grading all see them. Neither team gets a home field in the Super Bowl.
+- Playoff forecasts are evaluated apart, as the master instructions require. They never enter the V2 to V5 splits, the V5 layer fits, the tier report or a
+  regular-season qualification slice. The qualification report shows them in their own `postseason` section, with no gate.
+
+Check on last season's real playoffs: 13 of 13 games archived, 878 player rows, 3,226 results read, and all 67,120 regular-season results unchanged.
+The 2026 run reports `no_playoff_games_published`, as expected before the bracket is set.
+
+The kickoff weather collector now accepts playoff games too.
+
+Not covered yet (pending task `cm-nfl-playoff-context`): past starters, injury and active-list sources, and longest-play, defensive and fantasy
+results still accept regular-season games only.
+
+## Other checks
+
+- NFL season year (#1826) accepted: the January 1, 06:00 PT freeze (run 53154052749) holds 417 PrizePicks and 389 Underdog NFL Standard rows.
+- BAL at CIN (#1729): the last 64 rows settled. Backlog at 17:21 UTC: 23,204, none overdue.
+- The 07:45 PT snapshot (run 53160846795) scored 12,158 of 12,158 rows, verified identical.
+- Still open: the tier, V3 and V4 reports on #1847 code are running, and `data/daily-grade-2027-01-01.json` is due on January 2.

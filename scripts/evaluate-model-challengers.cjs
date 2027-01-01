@@ -7,6 +7,7 @@ const {history}=require("./morning-paper-research.cjs");
 const {evaluate}=require("../src/model-challenger-evaluation.cjs");
 const base="morning/paper-cal-v1/assessments/";
 const {readSettlement}=require("../src/settlement-archive.cjs");
+const {isPostseasonRow}=require("../src/nfl-postseason.cjs");
 // Every daily settlement document repeats all earlier grades word for word, so 59 documents held about 2 million rows for a
 // fraction of that many forecasts, and every scorer kept all of them in memory. An exact copy of a row already read is
 // dropped here; the first copy keeps its place. Any difference at all (a pending row that later settled, another freeze
@@ -18,8 +19,10 @@ const rowDigest=g=>require("node:crypto").createHash("sha256").update(JSON.strin
 // so the newest one already holds every earlier forecast in its latest state. Older documents add only outdated pending
 // versions, which no consumer scores, so reading stops there. Today and yesterday are always read in full, because an
 // intraday grade may be newer than the daily one. everyDocument reads the whole lookback again, for checks.
+// NFL playoff forecasts are evaluated apart from the regular season (master instructions), so they never enter the
+// development or reserve splits, the layer fits or the tier report; postseason is how many distinct rows were left out.
 async function readGrades(a,t,lookbackDays,{dropCopies=true,everyDocument=false}={}){
- const out=[],seen=new Set();let docs=0,copies=0,daily=false;
+ const out=[],seen=new Set();let docs=0,copies=0,daily=false,postseason=0;
  for(let i=0;i<=lookbackDays;i++){
   const d=dayClock(t-i*86400000).date;
   const intraday=i<=1?Array.from({length:48},(_,h)=>base+d+"-intraday-"+String(Math.floor(h/2)).padStart(2,"0")+(h%2?"30":"00")+".json"):[];
@@ -30,12 +33,13 @@ async function readGrades(a,t,lookbackDays,{dropCopies=true,everyDocument=false}
    docs++;if(!key.includes("-intraday-"))daily=true;
    for(const g of doc.grades){
     if(dropCopies){const k=rowDigest(g);if(seen.has(k)){copies++;continue;}seen.add(k);}
+    if(isPostseasonRow(g)){postseason++;continue;}
     out.push(g);
    }
   }
   if(daily&&i>=1&&!everyDocument)break;
  }
- return {grades:out,docs,copies};
+ return {grades:out,docs,copies,postseason};
 }
 // Archives restamp every row with the snapshot clock of the latest season file, so one read "as of now" would hide
 // finals that were in fact available before an older freeze. Read history as of every distinct freeze clock (and now)

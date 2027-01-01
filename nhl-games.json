@@ -4,25 +4,25 @@
   "source": "NHL Web API",
   "endpoint": "https://api-web.nhle.com/v1/score/2027-01-01",
   "pacificDate": "2027-01-01",
-  "observedAtUTC": "2027-01-01T21:39:51.727Z",
+  "observedAtUTC": "2027-01-01T22:42:26.386Z",
   "note": "Public NHL scores only. No player props, model predictions or platform settlements.",
   "games": [
     {
       "gameId": 2026020650,
       "startTimeUTC": "2027-01-01T19:00:00Z",
-      "state": "CRIT",
+      "state": "OFF",
       "away": "FLA",
       "home": "NSH",
       "awayScore": 3,
-      "homeScore": 3
+      "homeScore": 4
     },
     {
       "gameId": 2026020651,
       "startTimeUTC": "2027-01-01T20:00:00Z",
-      "state": "LIVE",
+      "state": "CRIT",
       "away": "BOS",
       "home": "CHI",
-      "awayScore": 1,
+      "awayScore": 2,
       "homeScore": 3
     },
     {
@@ -31,7 +31,7 @@
       "state": "LIVE",
       "away": "NJD",
       "home": "ANA",
-      "awayScore": 0,
+      "awayScore": 1,
       "homeScore": 0
     },
     {
@@ -40,13 +40,13 @@
       "state": "LIVE",
       "away": "PHI",
       "home": "SJS",
-      "awayScore": 1,
+      "awayScore": 2,
       "homeScore": 0
     },
     {
       "gameId": 2026020654,
       "startTimeUTC": "2027-01-01T23:00:00Z",
-      "state": "FUT",
+      "state": "PRE",
       "away": "MIN",
       "home": "PIT"
     }

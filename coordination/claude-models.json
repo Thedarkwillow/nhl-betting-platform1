@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T19:37:22Z",
+  "updatedAt": "2027-01-01T21:04:03Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1099,11 +1099,18 @@
         "scripts/evaluate-role-shape-model.cjs",
         "test/role-shape-model.test.cjs",
         ".github/workflows/role-shape-evaluation.yml",
+        "src/role-shape-rule.cjs",
+        "scripts/role-shape-forward.cjs",
+        "test/role-shape-forward.test.cjs",
+        ".github/workflows/role-shape-forward.yml",
         "scripts/preview/early-line-edge.cjs (export load only)",
         "docs/development-reports/2027-01-01-standard-role-shape.md"
       ],
       "note": "Research challenger only. Frozen V1-V4, V5, snapshot scoring and the qualification gate are not edited.",
-      "checkpoint": "Finding: V1/V2 use a symmetric curve centred on the average above 15, so NFL yardage leans Higher too often. Replay run 53188749571 (six jobs, read-only, logs only) tests the repair on real graded lines. Next safe step: read its slice lines; if it was lost, dispatch role-shape-evaluation.yml again. Nothing is released yet."
+      "checkpoint": "Replay run 53188749571 read for NFL boards: strong leans 54.0% of 1,235 PrizePicks and 54.1% of 1,171 Underdog, Brier 0.259 against V1's 0.265, shrunk 0.2493. Rule nfl-role-shape-v1 is fixed for games from 2027-01-02. Next: after merge, confirm role-shape-forward.yml logs status frozen on January 2 at 07:55 PT (dispatch mode=freeze outside the protected windows if the cron is late), then read the first Tuesday report. Do not change the rule or slope. The NFL opening-line half of the replay is still queued.",
+      "prs": [
+        1855
+      ]
     }
   ],
   "handoffs": [

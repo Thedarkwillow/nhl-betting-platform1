@@ -50,3 +50,11 @@
 - Neon staging read-only SQL 11:46Z: **833,839,104 bytes** (+4.6 MB since 04:19Z), about 240 MB below the 1 GiB free-plan branch limit. Live rows: props 2,982,093; sports_stats 294,528; sportsbook_quotes 186,660; esports_stats 19,763. props.snapshot_documents 57 (latest ingested 04:12Z; no new capture documents yet today).
 - Retention R001 still needs Willow's decision before the 6 AM and 9 AM captures add their documents (the 25-document backlog added about 270 MB, roughly 11 MB per document).
 - Lane file left as the project thread's checkpoint (active NEON-TRANSFER-QUOTA claim).
+
+## Scheduled run 10:45 PT / 18:45Z
+
+- Published the daily operational briefing (`2027-01-01-operational-briefing.md`).
+- No new actionable failures since 11:45Z. Both morning Odds API slots captured NBA/NHL with `archiveReadbackVerified=true` (53149224686: 279 credits; 53170492063: 280 credits; 19,431 left after the monthly reset). NFL 0 of 15 both slots: Jan 3 events deferred by the paced budget (#1125); confirm on game day.
+- Props intakes that executed wrote `props_written_staging`, quarantine `{}`. Today's morning snapshot 53160846795 finished 16:58Z inside the protected window, so intakes skipped as designed; the next successful paper-grade trigger ingests it.
+- Neon staging read-only SQL 18:50Z: **835,452,928 bytes**; props 2,988,162 live rows (57 snapshot documents, latest Dec 31 18:51Z); sports_stats 294,528; sportsbook_quotes 186,660; esports_stats 19,763; esports_archive 630; esports 0. Roughly 8 days of headroom at ~2 documents/day; retention needs Willow's decision.
+- Lane file left as the project thread's checkpoint (active NEON-TRANSFER-QUOTA claim).

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "chatgpt",
   "scope": "automation, website, quotas, production verification and roadmap",
-  "updatedAt": "2026-12-31T22:54:17Z",
+  "updatedAt": "2027-01-01T19:11:58.130Z",
   "claims": [
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION",
@@ -1287,6 +1287,18 @@
       "dependsOn": [
         "Explicit scope resolution #646; no competing substantive edits"
       ]
+    },
+    {
+      "task": "RP-CURRENT-01-BOARD-SCREEN-01 / RP-DISCORD-LINE-REMOVAL-87 / RP-ACTIVE-PARTNER-BOARD-LOOKUP-01",
+      "status": "active",
+      "paths": [
+        "scripts/active-prizepicks-board.cjs",
+        "test/active-prizepicks-board.test.cjs",
+        ".github/workflows/active-prizepicks-board.yml",
+        "docs/development-reports/2027-01-01-active-partner-board-lookup.md"
+      ],
+      "branch": "chatgpt/active-partner-board-lookup-20270101",
+      "next": "Await applicable hosted CI and clean merge; verify on-main restricted archive lookup and distinguish active source observation from authenticated app verification. Coordinate existing consumers in a later scoped change. No overlapping early-line, Discord, frozen model or roadmap changes; add narrow master checklist subtask after current roadmap PRs reconcile."
     }
   ],
   "handoffs": [

@@ -1,0 +1,67 @@
+name: Active PrizePicks partner board lookup
+# Read the existing early-line restricted archive. No new collection schedule,
+# provider requests, paid credits, frozen model changes or Discord sends.
+on:
+  pull_request:
+    paths: ['scripts/active-prizepicks-board.cjs','test/active-prizepicks-board.test.cjs','.github/workflows/active-prizepicks-board.yml','scripts/fresh-watchlist-board.cjs','src/partner-prizepicks-board.cjs','src/early-line-ledger.cjs']
+  workflow_dispatch:
+    inputs:
+      sport: {description: 'Exact query sport (NBA/NHL/NFL); blank for counts only', type: string, required: false}
+      player: {description: 'Exact player name', type: string, required: false}
+      market: {description: 'Exact partner market label', type: string, required: false}
+      tier: {description: 'Exact side tier (standard/goblin/demon)', type: string, required: false}
+      side: {description: 'Exact side (Higher/Lower)', type: string, required: false}
+      line: {description: 'Exact numeric threshold', type: string, required: false}
+permissions:
+  contents: read
+concurrency:
+  group: active-partner-board-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'read-only' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/active-prizepicks-board.test.cjs
+  read:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check protected capture windows
+        id: window
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "Protected capture window: no archive lookup."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.window.outputs.skip != '1'
+      - uses: actions/setup-node@v4
+        if: steps.window.outputs.skip != '1'
+        with: {node-version: '22'}
+      - name: Observe latest verified partner scope or confirm exact offer
+        if: steps.window.outputs.skip != '1'
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          PP_QUERY_SPORT: ${{ inputs.sport }}
+          PP_QUERY_PLAYER: ${{ inputs.player }}
+          PP_QUERY_MARKET: ${{ inputs.market }}
+          PP_QUERY_TIER: ${{ inputs.tier }}
+          PP_QUERY_SIDE: ${{ inputs.side }}
+          PP_QUERY_LINE: ${{ inputs.line }}
+        run: |
+          m=$((10#$(TZ=America/Los_Angeles date +%H)*60+10#$(TZ=America/Los_Angeles date +%M)))
+          if { [ "$m" -ge 350 ] && [ "$m" -le 460 ]; } || { [ "$m" -ge 530 ] && [ "$m" -le 640 ]; }; then
+            echo "Protected capture window: no archive lookup."
+            exit 0
+          fi
+          node scripts/active-prizepicks-board.cjs

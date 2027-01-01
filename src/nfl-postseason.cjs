@@ -34,4 +34,7 @@ function merge(item,post){
   games:[...d.games,...p.games],playerRows:[...d.playerRows,...p.playerRows],
   ...(Array.isArray(d.rosters)?{rosters:[...d.rosters.filter(r=>!weeks.has(r.week)),...p.rosters]}:{})}};
 }
-module.exports={DIR,KIND,isPostseasonEvent,isPostseasonRow,read,merge};
+// Where facts derived from one part of a season find the native document they were reconciled against.
+const nativeSource=post=>post?{dir:DIR,accepts:(d,season)=>valid(d,season)}:
+ {dir:"research/pickfinder-public-nfl-v1/season",accepts:(d,season)=>d?.kind==="nflverse_public_native_history_v1"&&d.season===season};
+module.exports={DIR,KIND,nativeSource,isPostseasonEvent,isPostseasonRow,read,merge};

@@ -175,3 +175,27 @@ results still accept regular-season games only.
 - BAL at CIN (#1729): the last 64 rows settled. Backlog at 17:21 UTC: 23,204, none overdue.
 - The 07:45 PT snapshot (run 53160846795) scored 12,158 of 12,158 rows, verified identical.
 - Still open: the tier, V3 and V4 reports on #1847 code are running, and `data/daily-grade-2027-01-01.json` is due on January 2.
+
+# 21:15 UTC run: playoff results for longest-play, defensive and fantasy markets
+
+Playoff games were already archived for the main markets (#1848). Longest play, first-quarter yards, tackles, sacks, interceptions and PrizePicks fantasy
+score come from two other collectors, which still dropped every playoff game.
+
+- Both collectors now also process the playoff archive and save to their own `postseason` folder. The regular-season files stay as they were.
+- The readers check each playoff result against the playoff archive, and refuse a document that sits in the wrong folder.
+- Playoff weeks never write a position file, because readers take the newest one as the whole season.
+- The rushing game-script collector counts finished playoff games among a team's last eight.
+
+Check on last season's real playoffs: 13 of 13 games, 3,210 results in 13 markets. All 66,144 regular-season results of 2025 are unchanged.
+
+Injuries need no change: the context holds read ESPN's league-wide report and any NFL.com inactives article, with no week filter. The separate NFL.com
+weekly report collector stops after week 18, since playoff articles have no fixed address; only audits read it.
+
+Handed to chatgpt (`cm-20270101-nfl-playoff-role-context`): past starters, position snap counts, and the playoff split in the history validation.
+
+## Other checks
+
+- #1847 accepted: the tier (53143781674), V3 (53160366204) and V4 (53182271472) reports published on the new code.
+- The playoff collector passed on main (run 53184608329).
+- Backlog at 20:22 UTC: 23,204, all games that have not started. 121 slices pass the gates, 72 beat 50%, 0 are calibrated.
+- Still open: `data/daily-grade-2027-01-01.json` on January 2 (#1842).

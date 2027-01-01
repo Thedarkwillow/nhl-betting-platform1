@@ -10,6 +10,16 @@ ROOT=Path(__file__).resolve().parents[1]
 SPEC=importlib.util.spec_from_file_location("native",ROOT/"scripts/public-nfl-native-history.py")
 NATIVE=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(NATIVE)
 OUT=ROOT/"research/independent-nfl-specialist-v1"
+# Playoff games have their own native archive and their own folder here; regular-season documents never include them.
+PSPEC=importlib.util.spec_from_file_location("nfl_postseason",ROOT/"scripts/nfl-postseason-history.py")
+POST=importlib.util.module_from_spec(PSPEC);PSPEC.loader.exec_module(POST)
+def archives(year):
+    """(label, native document, output folder, source season_type) for each archived part of one season."""
+    out=[("regular",NATIVE.prior(year),OUT,"REG")];post=POST.prior(year)
+    return out+([("postseason",post,OUT/"postseason","POST")] if post else [])
+def part(rows,kind):
+    """Rows of one source season_type, labelled as the shared validation expects."""
+    return [{**r,"season_type":"REG"} for r in rows if r.get("season_type")==kind]
 def now():return datetime.now(timezone.utc).isoformat().replace("+00:00","Z")
 def number(x):return type(x) in (int,float) and math.isfinite(x) and int(x)==x
 def derive(plays,doc):
@@ -97,8 +107,8 @@ def derive_defense(plays,weekly,doc):
         candidates[k]=[{"gameId":g,"playerId":pid,"team":t,"opponent":o,"market":m,"value":n,"startAt":finals[g]["startAt"],"defenseReconciled":True,"participationBasis":"positive_reconciled_defensive_action","weeklyStat":fields[m]} for m,n in values.items()]
     return [r for k,rs in candidates.items() if k not in duplicates for r in rs],conflicts
 
-def save(doc):
-    b=(json.dumps(doc,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode();d=hashlib.sha256(b).hexdigest();OUT.mkdir(parents=True,exist_ok=True);p=OUT/(d+".json")
+def save(doc,folder=OUT):
+    b=(json.dumps(doc,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode();d=hashlib.sha256(b).hexdigest();folder.mkdir(parents=True,exist_ok=True);p=folder/(d+".json")
     if not p.exists():
         with p.open("xb") as f:f.write(b)
     if hashlib.sha256(p.read_bytes()).hexdigest()!=d:raise ValueError("archive digest")
@@ -135,19 +145,19 @@ def main():
     import nflreadpy as nfl
     current=active_season(datetime.now(timezone.utc));years=range(current-3,current+1);result={}
     refresh=refresh_active(nfl,current)
-    for y in years:
-        doc=NATIVE.prior(y)
-        if not doc:result[y]={"status":"weekly_archive_missing"};continue
+    for y,(label,doc,folder,kind) in [(y,a) for y in years for a in archives(y)]:
+        name=y if label=="regular" else str(y)+"_"+label
+        if not doc:result[name]={"status":"weekly_archive_missing"};continue
         weekly_hash=hashlib.sha256((json.dumps(doc,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n").encode()).hexdigest()
         # Only skip an unchanged input archive with verified nonempty derived data.
         existing=[]
-        for p in OUT.glob("*.json"):
+        for p in folder.glob("*.json"):
             b=p.read_bytes()
             if hashlib.sha256(b).hexdigest()!=p.stem:continue
             d=json.loads(b)
             if d.get("kind")=="independent_nfl_specialist_history_v3" and d.get("weeklyDigest")==weekly_hash and d.get("rows"):existing.append((p.stem,d))
         if existing:
-            digest,d=max(existing,key=lambda x:x[1]["observedAt"]);result[y]={"status":"reused","rows":len(d["rows"]),"digest":digest};continue
+            digest,d=max(existing,key=lambda x:x[1]["observedAt"]);result[name]={"status":"reused","rows":len(d["rows"]),"digest":digest};continue
         try:
             frame=nfl.load_pbp(seasons=y)
             cols=["game_id","play_id","season_type","qtr","play_type","two_point_attempt","complete_pass","passer_player_id","receiver_player_id","passing_yards","receiving_yards","rush_attempt","rusher_player_id","rushing_yards","posteam"]
@@ -155,16 +165,16 @@ def main():
             if "no_play" in frame.columns:cols.append("no_play")
             defense_cols=all(x in frame.columns for x in DEF_PLAYS)
             if defense_cols:cols+=DEF_PLAYS
-            plays=frame.select(cols).to_dicts()
+            plays=part(frame.select(cols).to_dicts(),kind)
             rows,rejected,bad=derive(plays,doc)
             defense=[];defense_conflicts=0
             if defense_cols:
-                weekly=nfl.load_player_stats(seasons=y,summary_level="week").to_dicts()
+                weekly=part(nfl.load_player_stats(seasons=y,summary_level="week").to_dicts(),kind)
                 defense,defense_conflicts=derive_defense(plays,weekly,doc)
             rows+=defense
             if not rows:raise ValueError("no_reconciled_rows")
-            record={"kind":"independent_nfl_specialist_history_v3","season":y,"observedAt":now(),"weeklyDigest":weekly_hash,"source":"nflverse play-by-play (CC BY 4.0, derived)","sourceUrl":"https://github.com/nflverse/nflverse-data","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","rows":rows,"unreconciledGroups":rejected,"conflictingGames":bad,"defenseConflicts":defense_conflicts,"defenseRows":len(defense),"originalOfferVerified":False,"modelApproved":False}
-            digest=save(record);result[y]={"status":"archived","rows":len(rows),"q1Rows":sum(r.get("period")=="q1" for r in rows),"defenseRows":len(defense),"defenseConflicts":defense_conflicts,"digest":digest,"excluded":rejected,"conflictingGames":bad}
-        except Exception as e:result[y]={"status":"source_unverified","reason":str(e) if str(e) in ("pbp_schema","no_reconciled_rows","duplicate weekly") else type(e).__name__}
+            record={"kind":"independent_nfl_specialist_history_v3","season":y,"observedAt":now(),"weeklyDigest":weekly_hash,"source":"nflverse play-by-play (CC BY 4.0, derived)","sourceUrl":"https://github.com/nflverse/nflverse-data","licenseUrl":"https://creativecommons.org/licenses/by/4.0/","rows":rows,"unreconciledGroups":rejected,"conflictingGames":bad,"defenseConflicts":defense_conflicts,"defenseRows":len(defense),"originalOfferVerified":False,"modelApproved":False,**({"postseason":True} if label=="postseason" else {})}
+            digest=save(record,folder);result[name]={"status":"archived","rows":len(rows),"q1Rows":sum(r.get("period")=="q1" for r in rows),"defenseRows":len(defense),"defenseConflicts":defense_conflicts,"digest":digest,"excluded":rejected,"conflictingGames":bad}
+        except Exception as e:result[name]={"status":"source_unverified","reason":str(e) if str(e) in ("pbp_schema","no_reconciled_rows","duplicate weekly") else type(e).__name__}
     print(json.dumps({"kind":"independent_nfl_longest_history_report_v1","seasons":result,"activeSeasonRefresh":refresh,"paidRequests":0,"rawSourceRowsPublished":0,"modelApproved":False}))
 if __name__=="__main__":main()

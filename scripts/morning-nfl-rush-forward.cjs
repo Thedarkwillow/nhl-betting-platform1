@@ -27,7 +27,7 @@ function scriptRows(raw,documents,events,at){
  }
  for(const row of rows){
   const o=Object.fromEntries(fields.map(x=>[x,row[headers.indexOf(x)]])),id=o.game_id,g=native.get(id);
-  if(o.game_type!=="REG"||!g||conflicts.has(id)||+o.season!==g.season||+o.week!==g.week||
+  if(!["REG","WC","DIV","CON","SB"].includes(o.game_type)||!g||conflicts.has(id)||+o.season!==g.season||+o.week!==g.week||
    !/^\d{1,2}$/.test(o.home_score)||!/^\d{1,2}$/.test(o.away_score)||!(dt(g.startAt)<dt(at))||
    stable(o.home_team)!==stable(g.home)||stable(o.away_team)!==stable(g.away)||dt(kickoff(o))!==dt(g.startAt))continue;
   if(results.has(id))results.set(id,null);else results.set(id,{id,week:g.week,season:g.season,startAt:g.startAt,

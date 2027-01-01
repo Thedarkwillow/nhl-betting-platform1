@@ -43,3 +43,10 @@
 - Build timing: read_snapshots 34 s (57 documents); read_settlements 772 s (332 documents, 447,640 keys, heap 2.5–4.1 GB, so the 8 GB headroom and the 45-minute timeout were both needed); build_batch 20 s; write_batch 9 s.
 - Neon staging read-only SQL 04:19Z: props.grades 292,644, offers 339,834, predictions 2,263,179, qualification_runs 107, qualification_slices 69,730, snapshot_documents 57.
 - **Database size 829,202,432 bytes** (was 557,031,424 at 02:46Z): past the 600 MB retention threshold, about 245 MB below the 1 GiB free-plan branch limit. Retention R001 (dry run: 133,381 redundant predictions) is with the owner; this needs Willow's decision before further growth. Handoffs `ci-20270101-props-batch-builder-oom` and `ci-20270101-neon-props-batch-oom` now have their acceptance evidence; the lane file is left for the project thread's active claim to close them.
+
+## Scheduled run 03:45 PT / 11:45Z
+
+- No actionable failures since 04:20Z. Props intake runs 53114874891 (08:44Z) and 53127427983 (10:45Z) succeeded; 53126148518 was skipped. Finals watchdog and Elite Strikers Discord alert runs succeeded; the cancelled runs (Early-line forecasts, Discord 53122418969, paper grade summary 53124858934) were superseded by later successful runs of the same workflows.
+- Neon staging read-only SQL 11:46Z: **833,839,104 bytes** (+4.6 MB since 04:19Z), about 240 MB below the 1 GiB free-plan branch limit. Live rows: props 2,982,093; sports_stats 294,528; sportsbook_quotes 186,660; esports_stats 19,763. props.snapshot_documents 57 (latest ingested 04:12Z; no new capture documents yet today).
+- Retention R001 still needs Willow's decision before the 6 AM and 9 AM captures add their documents (the 25-document backlog added about 270 MB, roughly 11 MB per document).
+- Lane file left as the project thread's checkpoint (active NEON-TRANSFER-QUOTA claim).

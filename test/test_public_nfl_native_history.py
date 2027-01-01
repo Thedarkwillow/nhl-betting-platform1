@@ -59,6 +59,71 @@ class NativeTest(unittest.TestCase):
                 self.assertNotEqual(health['archiveDigest'],digest)
                 self.assertEqual(m.prior(2026)['playerRows'][0]['stats']['passing_yards'],103)
                 self.assertEqual(len(list((root/'archive/season').glob('*.json'))),2)
+    def test_native_year_is_pacific_start_year_and_rollover_keeps_regression_guard(self):
+        self.assertEqual(m.nfl_season("2027-01-01T00:00:00Z"),2026)
+        self.assertEqual(m.nfl_season("2027-01-01T08:00:00Z"),2026)
+        self.assertEqual(m.nfl_season("2027-08-01T06:59:59Z"),2026)
+        self.assertEqual(m.nfl_season("2027-08-01T07:00:00Z"),2027)
+    def test_zero_only_absence_is_diagnosed_not_a_new_grade(self):
+        g=dict(gameId='2026_16_GB_CHI',season=2026,week=16,home='CHI',away='GB',startAt='2026-12-25T18:00:00Z',completedScoreObserved=True)
+        base=dict(gameId=g['gameId'],playerId='00-0000001',team='CHI',opponent='GB',gameStartAt=g['startAt'],stats={'passing_yards':0,'attempts':0})
+        keep=[dict(base,playerId='00-0000002',stats={'attempts':10}),dict(base,playerId='00-0000003',team='GB',opponent='CHI',stats={'attempts':12})]
+        old=dict(season=2026,games=[g],playerRows=[base,*keep])
+        weekly=[dict(season=2026,season_type='REG',player_id=r['playerId'],week=16,game_id=g['gameId']) for r in keep]
+        diag={}
+        self.assertEqual(m.prior_regression(old,{g['gameId']:g},keep,weekly=weekly,removals=diag),{})
+        self.assertEqual(diag,{'priorZeroOnlyPlayerGameAbsent':1})
+        self.assertEqual(len(old['playerRows']),3)
+        self.assertEqual(len(keep),2)
+        # A present-but-rejected identity, duplicate, or malformed row is
+        # not confirmed absence. Neither is a missing whole team or final.
+        for extra in [dict(season=2026,player_id=base['playerId'],week=16),dict(season=2026,player_id=base['playerId'],game_id=g['gameId']),dict(season=2026,player_id=base['playerId'])]:
+            self.assertEqual(m.prior_regression(old,{g['gameId']:g},keep,weekly=[*weekly,extra],removals={})['priorPlayerGameMissing'],1)
+        self.assertIn('priorPlayerGameMissing',m.prior_regression(old,{g['gameId']:g},keep[:1],weekly=weekly,removals={}))
+        self.assertIn('priorFinalIdentityConflict',m.prior_regression(old,{g['gameId']:dict(g,startAt='2026-12-25T18:01:00Z')},keep,weekly=weekly,removals={}))
+        for stats in [{'attempts':1},{'passing_yards':-1},{'attempts':None},{'attempts':False},{}]:
+            prior=dict(old,playerRows=[dict(base,stats=stats),*keep])
+            self.assertEqual(m.prior_regression(prior,{g['gameId']:g},keep,weekly=weekly,removals={})['priorPlayerGameMissing'],1)
+        # No fresh raw source scope means strict original behavior.
+        self.assertEqual(m.prior_regression(old,{g['gameId']:g},keep),{'priorPlayerGameMissing':1})
+    def test_main_new_year_preserves_prior_and_allows_only_verified_zero_row_absence(self):
+        class Frame:
+            def __init__(self,rows):self.rows=rows
+            def to_dicts(self):return self.rows
+        class Clock(datetime):
+            @classmethod
+            def now(cls,tz=None):return datetime(2027,1,1,8,30,tzinfo=timezone.utc)
+        raw=dict(season=2026,game_type='REG',game_id='2026_16_GB_CHI',away_team='GB',home_team='CHI',gameday='2026-12-25',gametime='13:00',week=16,away_score=10,home_score=20,espn=123)
+        def player(id,team,opp,attempts):
+            return dict(season=2026,season_type='REG',player_id=id,team=team,opponent_team=opp,week=16,attempts=attempts)
+        removed=player('00-0000001','CHI','GB',0)
+        keep=[player('00-0000002','CHI','GB',10),player('00-0000003','GB','CHI',12)]
+        raw_roster=dict(season=2026,week=16,gsis_id='00-0000001',espn_id='123',team='CHI',full_name='Fixture Player')
+        old_games=m.schedule([raw],2026)
+        old=dict(kind='nflverse_public_native_history_v1',season=2026,observedAt='2026-12-26T03:00:00Z',games=list(old_games.values()),playerRows=m.history([removed,*keep],old_games,2026,'2026-12-26T03:00:00Z'),rosters=m.roster([raw_roster],2026),completeHistoricalSeason=False)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);provider=types.SimpleNamespace(load_schedules=lambda **_:Frame([raw]),load_rosters_weekly=lambda **_:Frame([raw_roster]),load_player_stats=lambda **_:Frame(keep))
+            with patch.object(m,'ROOT',root),patch.object(m,'OUT',root/'archive'),patch.object(m,'SEASONS',(2026,)),patch.object(m,'datetime',Clock),patch.dict(sys.modules,{'nflreadpy':provider}),patch('builtins.print'),patch('importlib.metadata.version',return_value='fixture'):
+                digest=m.save('season',old)
+                old_path=root/'archive/season'/(digest+'.json');old_bytes=old_path.read_bytes()
+                m.main()
+                health=json.loads((root/'data/pickfinder-public-nfl-history-health.json').read_text())['seasons']['2026']
+                self.assertEqual(health['status'],'observed')
+                self.assertEqual(health['sourceRemovals'],{'priorZeroOnlyPlayerGameAbsent':1})
+                self.assertEqual(health['attemptedReadiness']['scoreObservedWithAcceptedPlayerRows'],1)
+                self.assertFalse(health['completeHistoricalSeason'])
+                self.assertEqual(old_path.read_bytes(),old_bytes)
+                next_doc=m.prior(2026)
+                self.assertEqual(len(next_doc['playerRows']),2)
+                self.assertFalse(next_doc['originalPlatformSettlementVerified'])
+                self.assertFalse(next_doc['pregameRosterStatusVerified'])
+                provider.load_player_stats=lambda **_:Frame(keep[:1])
+                m.main()
+                health=json.loads((root/'data/pickfinder-public-nfl-history-health.json').read_text())['seasons']['2026']
+                self.assertEqual(health['status'],'retained_prior_source_regression')
+                self.assertEqual(health['regression'],{'priorPlayerGameMissing':1})
+                self.assertEqual(m.prior(2026),next_doc)
+                self.assertEqual(len(list((root/'archive/season').glob('*.json'))),2)
     def test_exact_game_and_missing_stat(self):
         g=m.schedule([dict(season=2026,game_type="REG",game_id="2026_01_NYG_DAL",away_team="NYG",home_team="DAL",gameday="2026-09-13",gametime="13:00",week=1,away_score=10,home_score=20,espn=123)],2026)
         r=dict(season=2026,season_type="REG",player_id="00-0000001",team="DAL",opponent_team="NYG",week=1,passing_yards=100,receptions=None)
@@ -88,3 +153,4 @@ class NativeTest(unittest.TestCase):
         self.assertEqual(o["namedBookAndQuoteTimeVerified"],0)
         self.assertEqual(o["originalPlayerProps"],0)
 if __name__=="__main__":unittest.main()
+

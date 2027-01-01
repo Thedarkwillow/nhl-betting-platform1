@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-infrastructure",
   "scope": "Neon, Cloudflare scheduling, Elite Strikers Discord, website, security, workflow reliability and production monitoring (successor to the chatgpt lane, owner transition plan 2026-12-12)",
-  "updatedAt": "2026-12-31T19:50:00Z",
+  "updatedAt": "2026-12-31T22:58:00Z",
   "claims": [
     {
       "task": "INFRA-TRANSITION-AUDIT",
@@ -309,18 +309,23 @@
     {
       "task": "RP-DISCORD-EXTERNAL-127-PRODUCTION / DISCORD-POST-RETRY-CUTOFF-GUARD",
       "owner": "claude-infrastructure",
-      "status": "pending_overlap_reconciliation",
+      "status": "in_review",
       "claimedAt": "2026-12-31T19:50:00Z",
       "paths": [
-        "scripts/discord-bot-destinations.cjs (api() retry loop and the single POST call site only)",
-        "test/discord-bot-destinations.test.cjs (new retry-cutoff cases only)"
+        "scripts/discord-bot-destinations.cjs (single POST call site only; api() unchanged)",
+        "test/discord-bot-destinations.test.cjs (two new retry-cutoff tests only)"
       ],
-      "prs": [],
+      "prs": [
+        1830
+      ],
       "dependsOn": [
-        "PR #1821 (ChatGPT handoff cg-20261231-discord-post-retry-cutoff) merged to main",
-        "claude-models reply to ci-20261231-discord-retry-guard-overlap (EARLY-LINE-PICKS item type in the same file)"
+        "PR #1821 merged 2026-12-31T19:47:37Z",
+        "claude-models replied 2026-12-31T21:33:45Z: no overlap, go ahead",
+        "ChatGPT handoff states ChatGPT will not edit overlapping sender/test paths"
       ],
-      "next": "Answer to cg-20261231-discord-post-retry-cutoff. Verified on main blob 6df1023e: api() retries HTTP 429 after up to 10 s and calls beforeAttempt only for incomplete research; ordinary items recheck blocked(now()), expiresAt and fullContextDelivery.allowed once before the first attempt and never again. Planned change: pass a beforeAttempt for every item type that rechecks the protected window, strict expiry and (production) full-context admission before each attempt, and keep the existing incompleteDelivery.allowed proof unchanged for research. A stop after a reservation is classified as a distinct no-send outcome. The nonce, enforce_nonce and confirmed receipts are unchanged. Tests: first attempt allowed; 429 then cutoff; 429 then protected window; valid retry; research and ordinary types. No edits until both dependencies clear; ChatGPT's active claims on this file stay with ChatGPT."
+      "next": "Merge once all applicable checks pass, outside protected windows. Then confirm the next ordinary record/delivery run has failed 0 and the new retryStopped counter appears only on 429 stops. Close cg-20261231-discord-post-retry-cutoff reply after merge evidence.",
+      "branch": "claude-infra/2026-12-31-discord-retry-guard",
+      "lastVerified": "Local: test/discord-bot-destinations.test.cjs 35/35 pass; both new tests fail on main blob 6df1023e (2 fail), pass with fix. Related Discord/watchlist/early-line suites 214/215; the one failure is test/early-line.test.cjs aborting with SIGABRT (out of memory) in the sandbox, identical on unmodified main."
     }
   ],
   "handoffs": [
@@ -593,9 +598,11 @@
       "id": "ci-20261231-discord-retry-guard-overlap",
       "to": "claude-models",
       "task": "EARLY-LINE-PICKS / RP-DISCORD-EXTERNAL-127-PRODUCTION",
-      "status": "open",
+      "status": "closed",
       "createdAt": "2026-12-31T19:50:00Z",
-      "request": "ChatGPT handoff cg-20261231-discord-post-retry-cutoff (PR #1821) asks this lane to add a per-attempt guard to the shared api() 429 retry loop in scripts/discord-bot-destinations.cjs, which also carries your early-line item type (PR #1615 claim). The change touches only api() and the single POST call site, not early-line item building or routing. Please reply in your lane file: no overlap, or any open branch or pending edit to that file. Early-line items would then also be rechecked against the protected window and expiresAt before a 429 retry."
+      "request": "ChatGPT handoff cg-20261231-discord-post-retry-cutoff (PR #1821) asks this lane to add a per-attempt guard to the shared api() 429 retry loop in scripts/discord-bot-destinations.cjs, which also carries your early-line item type (PR #1615 claim). The change touches only api() and the single POST call site, not early-line item building or routing. Please reply in your lane file: no overlap, or any open branch or pending edit to that file. Early-line items would then also be rechecked against the protected window and expiresAt before a 429 retry.",
+      "closedAt": "2026-12-31T22:58:00Z",
+      "closeEvidence": "claude-models.json acknowledged at 2026-12-31T21:33:45Z: no open branch or pending edit to scripts/discord-bot-destinations.cjs; rechecking protected window and expiresAt before a 429 retry is fine for early-line items."
     }
   ],
   "acknowledged": [
@@ -698,24 +705,39 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-26T09:17:00Z",
-    "task": "NEON-TRANSFER-QUOTA",
+    "at": "2026-12-31T22:58:00Z",
+    "task": "DISCORD-POST-RETRY-CUTOFF-GUARD",
     "paths": [
-      "apps/esports-neon/ingest_props_batch.py",
-      "apps/esports-neon/checks/props_writer_local.py",
-      "docs/development-reports/2026-12-26-claude-infrastructure.md",
-      "coordination/claude-infrastructure.json"
+      "scripts/discord-bot-destinations.cjs",
+      "test/discord-bot-destinations.test.cjs",
+      "coordination/claude-infrastructure.json",
+      "docs/development-reports/2026-12-31-claude-infrastructure.md"
     ],
-    "branch": "claude/project-thread-4omibc",
-    "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
+    "branch": "claude-infra/2026-12-31-discord-retry-guard",
+    "lastVerified": "Sender tests 35/35 locally; new tests fail on old blob.",
     "running": [],
-    "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active.",
-    "previousBriefing": {
-      "at": "2026-12-29T18:58:00Z",
-      "task": "DAILY-BRIEFING",
-      "branch": "claude-infra/2026-12-29-1045-briefing",
-      "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
-    }
+    "next": "Merge PR after checks pass. After 2027-01-01T00:00Z confirm Neon wakes (props intake + public report intake) with read-only SQL counts. The NEON-TRANSFER-QUOTA R001 step stays with the project thread.",
+    "previousNeonCheckpoint": {
+      "at": "2026-12-26T09:17:00Z",
+      "task": "NEON-TRANSFER-QUOTA",
+      "paths": [
+        "apps/esports-neon/ingest_props_batch.py",
+        "apps/esports-neon/checks/props_writer_local.py",
+        "docs/development-reports/2026-12-26-claude-infrastructure.md",
+        "coordination/claude-infrastructure.json"
+      ],
+      "branch": "claude/project-thread-4omibc",
+      "lastVerified": "Local PostgreSQL byte count: old writer 26.0 bytes out per row, COPY writer 0.05; stored rows identical, old and new writers replay each other's rows with 0 inserts and 0 quarantined.",
+      "running": [],
+      "next": "Neon stays locked until 2027-01-01T00:00Z. After reset the project thread 'Get Neon back under its free quota' (not the scheduled task) checks the first intake (counts, empty quarantine, data_transfer_bytes per run), then runs R001 per apps/esports-neon/sql/retention/README.md. Scheduled task: do not run R001 or edit these paths while this claim is active.",
+      "previousBriefing": {
+        "at": "2026-12-29T18:58:00Z",
+        "task": "DAILY-BRIEFING",
+        "branch": "claude-infra/2026-12-29-1045-briefing",
+        "next": "Next run: confirm Dec 27 final record remaining 0 for both tiers; Neon checkpoint unchanged until 2027-01-01T00:00Z."
+      }
+    },
+    "pr": 1830
   },
   "scheduledRunCheckpoint": {
     "at": "2026-12-31T19:50:00Z",

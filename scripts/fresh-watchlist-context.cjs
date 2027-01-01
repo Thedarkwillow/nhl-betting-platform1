@@ -151,8 +151,8 @@ async function contextTrial(a,board,offers,events,hist,{revisionFor=()=>null}={}
   const lineupClaims=A.bind({board,events:known,statusFn:prepared.availability,previewPackets:pv,previewLookup:V.lookup,roleEvidence,
    publishedFive:position.publishedFive??[],goalieClaims:position.goalieClaims??[],providerClaims:position.providerClaims??[]});
   stage="nfl_history";
-  const {ROOT,readDocs}=require("./build-current-prop-nfl-rush-context.cjs"),year=Number(board.date.slice(0,4));
-  const nflDocs=sport==="NFL"?readDocs(ROOT,[year-1,year],{notAfter:at,allowMissing:true}):[];
+  const {ROOT}=require("./build-current-prop-nfl-rush-context.cjs"),{readRoleHistory}=require("../src/nfl-lineup-role-source.cjs");
+  const nflDocs=sport==="NFL"?readRoleHistory(ROOT,at):[];
   stage="conditioned_scoring";
   stats.lineupConditioned={...A.attach(board,offers,prepared.history??hist,{...position,lineupClaims,qbRows:roleEvidence?.history?.doc?.rows??[],nflDocs}),status:"evaluated",inputs:aggregateCounts(inputs,LINEUP_INPUTS)};
   if(sport==="NBA")try{

@@ -152,3 +152,29 @@ test("nearest exact kickoff articles outrank equal-scope later-game articles und
  const late=base+"bills-chiefs-week-16-inactives",early=base+"jaguars-texans-week-16-inactives",wrong=base+"jaguars-texans-week-15-inactives";
  assert.deepEqual(S.prioritizeLinks([late,wrong,early],events,at),[early,late,wrong]);
 });
+
+test("NFL role archive and historical starter schedule preserve the active season across both New Year cutoffs",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{createHash}=require("node:crypto");
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"nfl-role-season-"));
+ try{
+  const dir=path.join(root,"research/pickfinder-public-nfl-v1/season");fs.mkdirSync(dir,{recursive:true});
+  const add=(season,observedAt,complete)=>{
+   const doc={kind:"nflverse_public_native_history_v1",season,observedAt,attribution:{url:"https://github.com/nflverse/nflverse-data",licenseUrl:"https://creativecommons.org/licenses/by/4.0/"},completeHistoricalSeason:complete,games:[],playerRows:[]};
+   const raw=JSON.stringify(doc);fs.writeFileSync(path.join(dir,createHash("sha256").update(raw).digest("hex")+".json"),raw);
+  };
+  add(2025,"2026-11-01T00:00:00Z",true);
+  add(2026,"2026-12-29T00:00:00Z",false);
+  add(2026,"2027-01-02T00:00:00Z",false);
+  add(2027,"2027-01-02T00:00:00Z",false);
+  const clocks=["2026-12-31T23:59:00Z","2027-01-01T00:01:00Z","2027-01-01T07:59:00Z","2027-01-01T08:01:00Z"];
+  const headers=["season","game_type","week","game_id","gameday","gametime","home_team","away_team","home_score","away_score","home_qb_id","away_qb_id"];
+  const rows=[
+   ["2022","REG","15","2022_15_HOU_JAX","2022-12-18","13:00","JAX","HOU","21","20","00-0000001","00-0000003"],
+   ["2026","REG","18","2026_18_HOU_JAX","2027-01-10","13:00","JAX","HOU","21","20","00-0000001","00-0000003"]
+  ];
+  for(const clock of clocks)assert.deepEqual(S.scheduleRows({headers,rows},clock).map(x=>x.season),[2022]);
+  const before=S.readRoleHistory(root,clocks[0]);
+  assert.deepEqual(before.map(x=>x.doc.season),[2025,2026]);
+  for(const clock of clocks)assert.deepEqual(S.readRoleHistory(root,clock),before);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

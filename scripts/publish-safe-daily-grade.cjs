@@ -67,7 +67,10 @@ if(day==="2026-11-19"&&nhl.status==="official_final_slate_graded"){
 
 let nfl={status:"schedule_unavailable"};
 try{
- const schedule=require(path.resolve(privateRoot,"scripts/build-nfl-partner-board-research.cjs")).dataset(Number(day.slice(0,4)),"schedule");
+ // The season is named after the year it starts in, so January games are in last year's schedule. The calendar year has no file
+ // then, and the error below would stop the whole public scorecard run.
+ const season=require("./build-current-prop-nfl-rush-context.cjs").nflSeason(day+"T20:00:00Z");
+ const schedule=require(path.resolve(privateRoot,"scripts/build-nfl-partner-board-research.cjs")).dataset(season,"schedule");
  if(Array.isArray(schedule)&&schedule.length>0&&schedule.every(g=>typeof g.gameday==="string")){
   const games=schedule.filter(g=>g.gameday===day),ids=new Set(games.map(g=>g.game_id));
   nfl={status:games.length?"requires_slate_specific_original_grade":"no_games_on_archived_schedule",scheduledGames:games.length,finalGames:games.filter(g=>Number.isFinite(g.home_score)&&Number.isFinite(g.away_score)).length};

@@ -1,0 +1,37 @@
+name: Role-shape challenger evaluation
+# Read-only replay of the role-shape challenger on graded Standard offers (research; never a qualification input). Writes
+# nothing; logs counts and rates only.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [claude/project-thread-teyrlc]
+    paths: ['src/role-shape-model.cjs','scripts/evaluate-role-shape-model.cjs','.github/workflows/role-shape-evaluation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: role-shape-evaluation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        sport: [NFL, NBA, NHL]
+        source: [board, opening]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Replay (restricted reads; counts and rates only)
+        env:
+          MORNING_R2_ACCOUNT_ID: ${{ vars.MORNING_R2_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MORNING_R2_BUCKET: ${{ vars.MORNING_R2_BUCKET }}
+          MORNING_R2_ACCESS_KEY_ID: ${{ secrets.MORNING_R2_ACCESS_KEY_ID }}
+          MORNING_R2_SECRET_ACCESS_KEY: ${{ secrets.MORNING_R2_SECRET_ACCESS_KEY }}
+          ROLE_SPORTS: ${{ matrix.sport }}
+          ROLE_SOURCE: ${{ matrix.source }}
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: node scripts/evaluate-role-shape-model.cjs

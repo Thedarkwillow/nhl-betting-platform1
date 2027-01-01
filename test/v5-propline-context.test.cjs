@@ -67,3 +67,50 @@ t("verified receipts distinguish exact offer rejection stages without changing m
  a.deepEqual(result.diagnostics.offerStages.NHL,{matched:1,event_unmatched:1,player_team_unmatched:1,market_unmatched:1,line_unmatched:1,offer_contract:1,clock_or_receipt_unverified:1});
  a.equal(result.diagnostics.offerChecks.NHL.exact_quote_unmatched,6);
 });
+
+
+t("distinct cutoffs in one archive quarter share the bounded read rather than starving nearby exact clocks",async()=>{
+ const f=fixture();f.put("2026-12-20T22:30:00Z","2026-12-20T22:43:00Z");
+ const clocks=["2026-12-20T22:44:59Z","2026-12-20T22:44:00Z","2026-12-20T22:43:30Z","2026-12-20T22:42:59Z"];
+ const offers=clocks.map(asOf=>({...o,asOf}));
+ const reads=new Map(),archive={read:async(k,...args)=>{reads.set(k,(reads.get(k)??0)+1);return f.archive.read(k,...args);}};
+ const result=await V.lookup(archive,offers,g=>g.asOf,{limit:1});
+ a.equal(result.diagnostics.candidateClocks,4);
+ a.equal(result.diagnostics.candidateQuarterHours,1);
+ a.equal(result.diagnostics.requested,4);
+ a.equal(result.diagnostics.omittedByLimit,0);
+ a.equal(result.forOffer(offers[0])?.bookCount,2);
+ a.equal(result.forOffer(offers[1])?.bookCount,2);
+ a.equal(result.forOffer(offers[2])?.bookCount,2);
+ a.equal(result.forOffer(offers[3]),null); // receipt retained later than this exact cutoff
+ a.ok([...reads.values()].every(n=>n===1));
+ a.ok(result.diagnostics.reusedArchiveReads>0);
+});
+
+t("reuse never extends newest-empty supersession or 30-minute exact-cutoff freshness",async()=>{
+ const f=fixture("2026-12-20T22:15:00Z");f.put("2026-12-20T22:15:00Z","2026-12-20T22:15:03Z");
+ const offers=["2026-12-20T22:44:58Z","2026-12-20T22:44:59Z","2026-12-20T22:45:01Z"].map(asOf=>({...o,asOf}));
+ const result=await V.lookup(f.archive,offers,g=>g.asOf,{limit:2});
+ a.equal(result.forOffer(offers[0])?.bookCount,2);
+ a.equal(result.forOffer(offers[1])?.bookCount,2);
+ a.equal(result.forOffer(offers[2]),null);
+ const empty=fixture("2026-12-20T22:15:00Z");empty.put("2026-12-20T22:15:00Z","2026-12-20T22:15:03Z");
+ empty.put("2026-12-20T22:30:00Z","2026-12-20T22:43:00Z",[],"2026-12-20T22:42:00Z");
+ const held=await V.lookup(empty.archive,offers,g=>g.asOf,{limit:2});
+ a.equal(held.forOffer(offers[0]),null);
+ a.equal(held.forOffer(offers[1]),null);
+});
+
+t("quarter budget and exact-clock budget remain bounded for dense and distinct clocks",async()=>{
+ const f=fixture(),base=Date.parse("2026-12-20T22:44:00Z");
+ const offers=Array.from({length:8},(_,i)=>({...o,asOf:new Date(base-i*1000).toISOString()}));
+ offers.push({...o,asOf:"2026-12-20T22:29:00Z"});
+ const result=await V.lookup(f.archive,offers,g=>g.asOf,{limit:1});
+ a.equal(result.diagnostics.candidateClocks,9);
+ a.equal(result.diagnostics.candidateQuarterHours,2);
+ a.equal(result.diagnostics.requestedQuarterHours,1);
+ a.equal(result.diagnostics.requested,4);
+ a.equal(result.diagnostics.omittedByLimit,5);
+ a.equal(result.diagnostics.physicalArchiveReads,4);
+ a.equal(result.diagnostics.reusedArchiveReads,12);
+});

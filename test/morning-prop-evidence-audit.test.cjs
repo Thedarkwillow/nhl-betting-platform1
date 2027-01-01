@@ -53,6 +53,20 @@ test("accounts for every row and keeps exact history, missing context, and non-c
   assert.equal(rows[2].historical,null);
 });
 
+test("NFL season splits in January still count the season that started last year", () => {
+  const start = "2027-01-10T18:00:00.000Z", at = "2027-01-10T14:06:00.000Z";
+  const offer = tuple(60.5,"nfl","Receiving Yards");
+  offer[COLUMNS.indexOf("eventStartsAt")] = start;
+  offer[COLUMNS.indexOf("position")] = "WR";
+  const ids = [{...identities[0],sport:"NFL",eventId:"2026_18_TOR_BOS",startAt:start,observedAt:"2027-01-10T13:00:00Z",
+    roster:[{...identities[0].roster[0],position:"WR"}]}];
+  const game = (season, startAt) => ({...past,sport:"NFL",market:"receiving_yards",eventId:season+startAt,season,startAt,
+    availableAt:startAt.replace("T18","T23"),value:70,workload:{unit:"targets",value:8}});
+  const [row] = evaluate({...board([offer],at),sport:"NFL"},ids,
+    [game(2026,"2026-12-27T18:00:00Z"),game(2026,"2027-01-03T18:00:00Z"),game(2023,"2024-01-07T18:00:00Z")]);
+  assert.deepEqual(Object.fromEntries(Object.entries(row.historical.seasons).map(([y,x])=>[y,x.n])),{2023:1,2024:0,2025:0,2026:2});
+});
+
 test("records observed moves without using unmatched observations as removals", () => {
   const a = evaluate(board([tuple(19.5),tuple(21.5,"earlier")]),identities,[past]);
   const b = evaluate(board([tuple(20.5),tuple(21.5,"later")],later),identities,[past]);

@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const {immutable, rosterJoin, sha} = require("./morning-board-identity-join.cjs");
 const {build} = require("./build-current-prop-identity-context.cjs");
-const {ROOT} = require("./build-current-prop-nfl-rush-context.cjs");
+const {ROOT, nflSeason} = require("./build-current-prop-nfl-rush-context.cjs");
 const {dayClock, morningCronSlot, actualMorningTrigger, externalEvidence} = require("./public-morning-readiness.cjs");
 const {history} = require("./morning-paper-research.cjs");
 const {statusFor} = require("./pickfinder-nba-official-availability.cjs");
@@ -160,8 +160,9 @@ function historyFor(index, offer, asOf) {
     return result;
   };
   const season = value => {
+    if (offer.sport === "NFL") return nflSeason(value);
     const d = new Date(value);
-    return d.getUTCFullYear() - (offer.sport !== "NFL" && d.getUTCMonth() < 7 ? 1 : 0);
+    return d.getUTCFullYear() - (d.getUTCMonth() < 7 ? 1 : 0);
   };
   const current = season(asOf);
   const seasons = Object.fromEntries([current, current - 1, current - 2, current - 3]

@@ -15,3 +15,11 @@
 - Neon staging read-only SQL at 01:46Z: 555,409,408 bytes, unchanged.
 - Other non-success runs since 00:45Z were superseded cancellations (finals watchdog, Early-line, V5 context, dashboard, lineup).
 - Next: read 53071347840's result with read-only counts; wait for ChatGPT on the builder OOM.
+
+## Scheduled run 18:45 PT Dec 31 / 02:45Z
+
+- Public report intake run 53071347840 (dispatched 01:46Z) completed successfully at 01:53Z.
+- The third props intake after the reset, run 53075581143 (02:25Z), failed the same way: `Build restricted props batch` hit the Node heap limit (FATAL ERROR: JavaScript heap out of memory) before any database connection. Still no reply from ChatGPT on `ci-20270101-props-batch-builder-oom` (chatgpt.json unchanged since 22:54Z). This lane still edits neither the builder nor the intake workflow, and does not take over the claim.
+- Neon staging read-only SQL at 02:46Z: 557,031,424 bytes (+1.6 MB since 01:46Z); props 1,564,776 live rows (unchanged, no props writes since the reset), sports_stats 294,528, sportsbook_quotes 186,660, esports_stats 19,763, esports_archive 630, esports 0, public 89.
+- Other non-success runs since 01:45Z were superseded cancellations (Early-line, NHL dashboard).
+- Next: wait for ChatGPT or the owner on the builder OOM; size is 43 MB under the 600 MB retention threshold (R001 stays with the project thread).

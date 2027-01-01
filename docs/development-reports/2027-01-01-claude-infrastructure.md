@@ -36,3 +36,10 @@
 - Props intake run 53082350316 (dispatched 03:29Z on `f6f227b8`) did not run out of memory, but the job hit its 15-minute timeout at 03:44Z while still in `read_settlements` (read_snapshots: 57 documents in 44 s). No database step ran; props rows are unchanged.
 - No earlier timing baseline exists: every run from Dec 22 until the reset was skipped by the quota hold.
 - Follow-up PR `claude-infra/2027-01-01-props-batch-progress`: a counts-only `read_settlements_progress` line per date (documents, keys, seconds, heap MB) and job `timeout-minutes` 15 → 45, so the next run either completes or shows where the time and memory go.
+
+## 20:20 PT Dec 31 / 04:20Z: props intake restored; Neon size past threshold
+
+- Props intake run 53085236426 (on `fd516e59`, after #1841 and #1843) succeeded: `props_written_staging`, quarantine `{}`. Inserted 25 snapshot documents, 200,041 offers, 1,038,325 predictions, 160,499 grades, 1 qualification run, 1,884 slices; 233,084 prior grade receipts verified.
+- Build timing: read_snapshots 34 s (57 documents); read_settlements 772 s (332 documents, 447,640 keys, heap 2.5–4.1 GB, so the 8 GB headroom and the 45-minute timeout were both needed); build_batch 20 s; write_batch 9 s.
+- Neon staging read-only SQL 04:19Z: props.grades 292,644, offers 339,834, predictions 2,263,179, qualification_runs 107, qualification_slices 69,730, snapshot_documents 57.
+- **Database size 829,202,432 bytes** (was 557,031,424 at 02:46Z): past the 600 MB retention threshold, about 245 MB below the 1 GiB free-plan branch limit. Retention R001 (dry run: 133,381 redundant predictions) is with the owner; this needs Willow's decision before further growth. Handoffs `ci-20270101-props-batch-builder-oom` and `ci-20270101-neon-props-batch-oom` now have their acceptance evidence; the lane file is left for the project thread's active claim to close them.

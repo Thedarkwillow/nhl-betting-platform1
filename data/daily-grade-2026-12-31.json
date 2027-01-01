@@ -1,7 +1,7 @@
 {
   "kind": "public_original_daily_grade_v1",
   "slateDate": "2026-12-31",
-  "generatedAt": "2027-01-01T19:48:48.701Z",
+  "generatedAt": "2027-01-01T22:10:58.909Z",
   "nhl": {
     "status": "official_final_slate_graded",
     "scheduledGames": 8,
@@ -154,9 +154,13 @@
     "originalIdsReconciled": true,
     "sourceReportGeneratedAt": "2027-01-01T19:14:52.372Z",
     "appearanceReconciliation": {
-      "status": "awaiting_exact_id_evidence",
-      "sourceGradeReconciled": false,
+      "status": "identity_diagnostic_archived",
+      "sourceGradeReconciled": true,
       "originalUnresolved": 0,
+      "distinctThresholds": 0,
+      "distinctPlayerGames": 0,
+      "genericReasonCounts": {},
+      "otherUnclassifiedCount": 0,
       "gradeChanged": 0,
       "platformVoidsAuthenticated": false
     }

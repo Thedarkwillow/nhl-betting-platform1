@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T18:30:19Z",
+  "updatedAt": "2027-01-01T21:20:22Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1061,7 +1061,7 @@
         "docs/development-reports/2027-01-01-claude-models.md"
       ],
       "note": "Tier run 53096194536 published nothing because one scored part lost its connection while the upload was finalized (ECONNRESET). Each scored part now retries its upload once. No model, forecast, grade or gate change.",
-      "next": "Accept when the next full tier, V3 and V4 reports publish on merged code. The retry itself only runs after another lost connection."
+      "next": "Tier report 53143781674 and V3 report 53160366204 published on merged code. Release when V4 report 53182271472 (queued behind V3 and V5) publishes."
     },
     {
       "task": "RP-CURRENT-01 / RP-PENDING-BACKLOG-128 / NFL-PLAYOFF-GAMES",
@@ -1075,8 +1075,8 @@
         ".github/workflows/nfl-postseason-history.yml",
         "test/nfl-postseason.test.cjs",
         "test/test_nfl_postseason_history.py",
-    "scripts/morning-nfl-weather-paper.cjs (game type only)",
-    "test/morning-nfl-weather-paper.test.cjs",
+        "scripts/morning-nfl-weather-paper.cjs (game type only)",
+        "test/morning-nfl-weather-paper.test.cjs",
         "scripts/build-current-prop-nfl-rush-context.cjs (playoff merge in readDocs only)",
         "scripts/morning-paper-research.cjs (neutral-site venue only)",
         "scripts/evaluate-model-challengers.cjs (readGrades playoff filter only)",
@@ -1087,6 +1087,27 @@
       ],
       "note": "Playoff games go to their own archive, so chatgpt's regular-season collector, its 272-game check and its claimed paths are untouched. No frozen model, forecast or gate change.",
       "next": "Accept in three steps: the collector runs green on main (no_playoff_games_published until the bracket is known, about January 11); the first wild-card board gets NFL forecasts; the first wild-card grades settle and appear under postseason in data/model-qualification.json."
+    },
+    {
+      "task": "RP-CURRENT-01 / NFL-PLAYOFF-CONTEXT",
+      "status": "active",
+      "claimedAt": "2027-01-01T21:20:22Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-2rbnm5",
+      "paths": [
+        "scripts/independent-nfl-specialist-history.py",
+        "scripts/independent-nfl-fantasy-history.py",
+        "scripts/independent-nfl-fantasy-history.cjs",
+        "scripts/dfs-research-history.cjs (specialist reader only)",
+        "scripts/morning-nfl-rush-forward.cjs (game type only)",
+        "src/nfl-postseason.cjs",
+        ".github/workflows/independent-traditional-history-validation.yml (trigger paths only)",
+        "test/test_independent_nfl_specialist_history.py",
+        "test/nfl-postseason.test.cjs",
+        "test/morning-nfl-rush-forward.test.cjs"
+      ],
+      "note": "Longest-play, first-quarter, defensive and fantasy results of playoff games go to a postseason folder beside the regular-season ones and are checked against the playoff archive. No frozen model, forecast or gate change.",
+      "next": "Accept when the first recovery run after the wild-card games reports a 2026_postseason part with rows (none exists before the bracket is played)."
     }
   ],
   "handoffs": [
@@ -1499,6 +1520,14 @@
       "request": "The last regular-season games are on January 10. scripts/public-nfl-native-history.py (your claim) keeps only game_type REG in schedule(), history() and the third row reader, so the archive will hold no playoff game. build-current-prop-identity-context.cjs joins NFL offers only to games in that archive, so from the first playoff board no NFL offer gets a forecast or a grade. Please decide with us before January 11: archive playoff games (WC, DIV, CON, SB) with an explicit game type and keep them out of complete_regular_history and the 272-game check. Models will then adapt the readers and report playoffs separately, as the master instructions require. Found by reading the code; not yet seen on a real playoff board. Neutral-site Super Bowl home and away need care.",
       "closedAt": "2027-01-01T18:30:19Z",
       "closeEvidence": "Withdrawn, no action needed from chatgpt. Models archives playoff games separately (scripts/nfl-postseason-history.py) and the shared reader joins them; scripts/public-nfl-native-history.py is not edited. Please keep REG-only there."
+    },
+    {
+      "id": "cm-20270101-nfl-playoff-role-context",
+      "to": "chatgpt",
+      "task": "RP-LIVE-LINEUPS-01 / NFL playoffs",
+      "status": "open",
+      "at": "2027-01-01T21:20:22Z",
+      "request": "NFL playoff games now have their own archive (#1848) and readDocs() joins them. Three of your claimed or maintained files still drop them. (1) src/nfl-lineup-role-source.cjs scheduleRows keeps game_type REG only, so past playoff starters are missing from the divisional round on; please also accept WC, DIV, CON and SB. (2) src/nfl-position-snap-evidence.cjs parseSnaps keeps REG and weeks 1-18; nflverse snap counts use the same four labels with weeks 19-22 (1,217 playoff rows in 2025). (3) scripts/dfs-history-model-validation.cjs does not separate playoffs: drop or report apart the rows where isPostseasonRow() of src/nfl-postseason.cjs is true. Nothing breaks before the wild-card round; the first two only lose the newest game."
     }
   ],
   "acknowledged": [
@@ -1671,7 +1700,7 @@
     {
       "id": "cm-nfl-playoff-context",
       "task": "RP-CURRENT-01 / NFL playoffs, secondary context",
-      "check": "Before the first wild-card board (about January 12). These still accept regular-season games only, so playoff forecasts would run without them: src/nfl-lineup-role-source.cjs scheduleRows (past starters), collect-nfl-current-injuries.py, collect-nfl-official-game-status.py and collect-nfl-explicit-active-news.py (availability), independent-nfl-specialist-history.py and independent-nfl-fantasy-history.py (longest play, defensive and fantasy finals). Check claims first. The public paper-grade summary and dfs-history-model-validation.cjs (chatgpt) do not separate playoffs yet."
+      "check": "2027-01-01 21:15 UTC run: longest-play, first-quarter, defensive and fantasy finals and the rushing game-script collector now take playoff games. Past starters, position snaps and the history validation split are handed to chatgpt (cm-20270101-nfl-playoff-role-context). Injuries need no change: context holds read ESPN's league-wide report and any NFL.com inactives article, without a week filter. The separate NFL.com weekly report collector (collect-independent-nfl-status.cjs) stops after week 18 because playoff articles have no fixed address; only audits read it. The public paper-grade summary does not separate playoffs yet. Recheck on the first wild-card board (about January 12)."
     }
   ],
   "ownerDecisions": [
@@ -1697,37 +1726,45 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T18:30:19Z",
-    "task": "Archive NFL playoff games and keep their evaluation separate",
+    "at": "2027-01-01T21:20:22Z",
+    "task": "Playoff results for longest-play, defensive and fantasy markets",
     "paths": [
-      "scripts/nfl-postseason-history.py",
+      "scripts/independent-nfl-specialist-history.py",
+      "scripts/independent-nfl-fantasy-history.py",
+      "scripts/independent-nfl-fantasy-history.cjs",
+      "scripts/dfs-research-history.cjs (specialist reader only)",
+      "scripts/morning-nfl-rush-forward.cjs (game type only)",
       "src/nfl-postseason.cjs",
-      ".github/workflows/nfl-postseason-history.yml",
+      ".github/workflows/independent-traditional-history-validation.yml (trigger paths only)",
+      "test/test_independent_nfl_specialist_history.py",
       "test/nfl-postseason.test.cjs",
-      "test/test_nfl_postseason_history.py"
+      "test/morning-nfl-rush-forward.test.cjs"
     ],
-    "branch": "claude/project-thread-j40oqo",
-    "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,226 results read, no regular-season row changed. January 1 07:45 PT snapshot 53160846795: 12,158 of 12,158 rows, verified identical. Backlog 17:21Z: 23,204, none overdue.",
+    "branch": "claude/project-thread-2rbnm5",
+    "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,210 results read; all 66,144 regular-season results of 2025 unchanged. Backlog 20:22Z: 23,204, none overdue. 121 slices pass, 72 beat 50%, 0 calibrated.",
     "running": [
-      "tier report 53143781674 (on #1847 code)",
-      "V3 report 53160366204 (on #1847 code; V4 follows it)"
+      "V3 report 53182225850",
+      "V5 report 53194208236",
+      "V4 report 53182271472 (queued)"
     ],
-    "nextSafeStep": "Confirm the tier, V3 and V4 reports publish (#1847), data/daily-grade-2027-01-01.json on January 2 (#1842), then pending task cm-nfl-playoff-context.",
+    "nextSafeStep": "Check V4 report 53182271472 and data/daily-grade-2027-01-01.json on January 2 (#1842).",
     "previous": {
-      "at": "2027-01-01T12:17:29Z",
-      "task": "Retry a lost upload of a scored report part",
+      "at": "2027-01-01T18:30:19Z",
+      "task": "Archive NFL playoff games and keep their evaluation separate",
       "paths": [
-        ".github/workflows/tier-challenger-research.yml",
-        ".github/workflows/challenger-v3-evaluation.yml",
-        ".github/workflows/challenger-v4-evaluation.yml",
-        "test/eval-workflow-publish-hold.test.cjs"
+        "scripts/nfl-postseason-history.py",
+        "src/nfl-postseason.cjs",
+        ".github/workflows/nfl-postseason-history.yml",
+        "test/nfl-postseason.test.cjs",
+        "test/test_nfl_postseason_history.py"
       ],
-      "branch": "claude/project-thread-jfwafj",
-      "lastVerified": "Backlog 2027-01-01T10:54Z: 23,268 pending, 23,204 not started, 64 BAL at CIN rows wait for player data. Tests cover the retry and the single-copy step.",
+      "branch": "claude/project-thread-j40oqo",
+      "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,226 results read, no regular-season row changed. January 1 07:45 PT snapshot 53160846795: 12,158 of 12,158 rows, verified identical. Backlog 17:21Z: 23,204, none overdue.",
       "running": [
-        "V5 report 53133574554 (starts the next tier report when it ends)"
+        "tier report 53143781674 (on #1847 code)",
+        "V3 report 53160366204 (on #1847 code; V4 follows it)"
       ],
-      "nextSafeStep": "Check that the next tier report publishes, the January 1 06:00 PT NFL freeze uses 2026 games (#1826), and the 64 BAL at CIN rows settle (#1729). January 2: data/daily-grade-2027-01-01.json."
+      "nextSafeStep": "Confirm the tier, V3 and V4 reports publish (#1847), data/daily-grade-2027-01-01.json on January 2 (#1842), then pending task cm-nfl-playoff-context."
     }
   }
 }

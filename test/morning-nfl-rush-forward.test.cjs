@@ -57,6 +57,8 @@ t("script refuses current-week finals, stale and unverified game scopes",()=>{
  const b=Buffer.from(hdr+rows.join("\n"));
  const s=r.scriptRows(b,[{doc}],[game],at);
  a.equal(s[0].sampleA,5);a.equal(s[0].sampleB,5);a.ok(s[0].priorMargin<9);
+ a.equal(r.scriptRows(Buffer.from((hdr+rows.join("\n")).replace("2026,REG,5,","2026,WC,5,")),[{doc}],[game],at)[0].sampleA,5);
+ a.equal(r.scriptRows(Buffer.from((hdr+rows.join("\n")).replace("2026,REG,5,","2026,PRE,5,")),[{doc}],[game],at).length,0);
  a.equal(r.scriptRows(b,[{doc:{...doc,observedAt:startAt}}],[game],at).length,0);
  a.equal(r.scriptRows(b,[{doc}],[{...game,observedAt:startAt}],at).length,0);
 });

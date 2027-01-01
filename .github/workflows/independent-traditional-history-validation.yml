@@ -4,6 +4,8 @@ on:
     paths: &scope
       - 'scripts/dfs-research-history.cjs'
       - 'src/repeated-observations.cjs'
+      - 'src/nfl-postseason.cjs'
+      - 'scripts/nfl-postseason-history.py'
       - 'test/repeated-observations.test.cjs'
       - 'scripts/dfs-history-model-validation.cjs'
       - 'scripts/independent-traditional-history-recovery.cjs'

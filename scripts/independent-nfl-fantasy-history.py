@@ -10,6 +10,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 N=runpy.run_path(str(ROOT/"scripts/public-nfl-native-history.py"))
 OUT=ROOT/"research/independent-nfl-fantasy-v1"
+# Playoff games have their own native archive and their own folder here; regular-season documents never include them.
+P=runpy.run_path(str(ROOT/"scripts/nfl-postseason-history.py"))
 POSITIONS=ROOT/"research/independent-native/nfl-weekly-position-history"
 ROLES={"QB","RB","FB","WR","TE"}
 CORE=("attempts","carries","targets","receptions","passing_yards","rushing_yards","receiving_yards","passing_tds","rushing_tds","receiving_tds","passing_interceptions")
@@ -70,31 +72,36 @@ def derive(weekly,doc):
 def main():
     import nflreadpy as nfl
     t=datetime.now(timezone.utc);y=t.year if t.month>=8 else t.year-1;summary={}
-    for year in range(y-3,y+1):
-        d=N["prior"](year)
-        if not d:summary[year]={"status":"native_missing"};continue
+    for year,post in [(x,q) for x in range(y-3,y+1) for q in (False,True)]:
+        d=(P if post else N)["prior"](year);name=str(year)+"_postseason" if post else year
+        if post and not d:continue
+        native,folder=(P["OUT"],OUT/"postseason") if post else (N["OUT"]/"season",OUT)
+        if not d:summary[name]={"status":"native_missing"};continue
         h=digest(canonical(d))
-        if not (N["OUT"]/"season"/(h+".json")).exists():summary[year]={"status":"native_digest_unavailable"};continue
+        if not (native/(h+".json")).exists():summary[name]={"status":"native_digest_unavailable"};continue
         old=[]
-        for p in OUT.glob("*.json"):
+        for p in folder.glob("*.json"):
             raw=p.read_bytes()
             if digest(raw)!=p.stem:raise ValueError("component_archive_digest")
             x=json.loads(raw)
             if x.get("nativeDigest")==h and x.get("kind")=="independent_nfl_fantasy_components_v1":old.append((p.stem,x))
         if old:
             k,x=max(old,key=lambda x:x[1]["observedAt"])
-            summary[year]={"status":"reused","rows":len(x["rows"]),"digest":k};continue
+            summary[name]={"status":"reused","rows":len(x["rows"]),"digest":k};continue
         try:
             frame=nfl.load_player_stats(seasons=year,summary_level="week")
             needed=set(CORE+KICK+BUCKETS+EXTRA+("fg_missed","fg_blocked","pat_missed","pat_blocked","season","season_type","week","position","player_id","team","recent_team","opponent_team","game_id"))
             cols=sorted(needed.intersection(frame.columns))
             raw=frame.select(cols).write_csv().encode()
-            source=digest(raw);rows,groups,excluded=derive(frame.select(cols).to_dicts(),d);at=now()
+            source=digest(raw);weekly=frame.select(cols).to_dicts()
+            if post:weekly=P["playoff_stats"](weekly,year)
+            rows,groups,excluded=derive(weekly,d);at=now()
             common={"season":year,"observedAt":at,"sourceDigest":source,"nativeDigest":h,"sourceUrl":"https://github.com/nflverse/nflverse-data","licenseUrl":"https://creativecommons.org/licenses/by/4.0/"}
-            pos=save(POSITIONS,{**common,"kind":"independent_nfl_weekly_positions_v1","upstreamPublishedAt":at,"groups":groups}) if groups else None
-            if not rows:summary[year]={"status":"no_exact_fantasy_components","positionGroups":len(groups),"positionDigest":pos,"excluded":excluded};continue
-            k=save(OUT,{**common,"kind":"independent_nfl_fantasy_components_v1","ruleSource":"https://www.prizepicks.com/playbook-article/how-to-play-prizepicks-nfl-fantasy-scoring-system","rows":rows,"excluded":excluded,"modelApproved":False,"originalSettlementVerified":False})
-            summary[year]={"status":"derived","digest":k,"rows":len(rows),"markets":dict(Counter(r["market"] for r in rows)),"positionGroups":len(groups),"positionDigest":pos,"excluded":excluded}
-        except Exception as e:summary[year]={"status":"source_unverified","reason":type(e).__name__}
+            # Readers take the newest position document as the whole season, so playoff weeks never write one.
+            pos=save(POSITIONS,{**common,"kind":"independent_nfl_weekly_positions_v1","upstreamPublishedAt":at,"groups":groups}) if groups and not post else None
+            if not rows:summary[name]={"status":"no_exact_fantasy_components","positionGroups":len(groups),"positionDigest":pos,"excluded":excluded};continue
+            k=save(folder,{**common,"kind":"independent_nfl_fantasy_components_v1","ruleSource":"https://www.prizepicks.com/playbook-article/how-to-play-prizepicks-nfl-fantasy-scoring-system","rows":rows,"excluded":excluded,"modelApproved":False,"originalSettlementVerified":False,**({"postseason":True} if post else {})})
+            summary[name]={"status":"derived","digest":k,"rows":len(rows),"markets":dict(Counter(r["market"] for r in rows)),"positionGroups":len(groups),"positionDigest":pos,"excluded":excluded}
+        except Exception as e:summary[name]={"status":"source_unverified","reason":type(e).__name__}
     print(json.dumps({"kind":"independent_nfl_fantasy_component_report_v1","seasons":summary,"paidRequests":0,"rawSourceRowsPublished":0,"modelApproved":False}))
 if __name__=="__main__":main()

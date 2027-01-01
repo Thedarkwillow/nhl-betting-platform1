@@ -63,3 +63,20 @@ test("playoff results are reported apart and never join a regular slice",()=>{
  a.equal(post.gradedRows,1);a.deepEqual(post.slices.map(s=>[s.rows,s.modelHitRate]),[[1,1]]);a.ok(post.slices.every(s=>!("qualified" in s)));
  a.deepEqual(Q.postseasonReport(snaps,[grade(rows[0])],{now}).slices,[]);
 });
+test("playoff longest-play, defensive and fantasy results are read against the playoff archive only",()=>repo(root=>{
+ const H=require("../scripts/dfs-research-history.cjs"),F=require("../scripts/independent-nfl-fantasy-history.cjs"),seen="2027-01-18T10:00:00Z",made="2027-01-18T10:05:00Z",at="2027-01-18T11:00:00Z";
+ const kick={fg_made:1,fg_att:1,pat_made:0,pat_att:0},parts={...kick,fg_made_0_19:0,fg_made_20_29:0,fg_made_30_39:1,fg_made_40_49:0,fg_made_50_59:0,fg_made_60_:0,fg_missed:0,fg_blocked:0,pat_missed:0,pat_blocked:0};
+ regular(root);const digest=playoffs(root,seen,true,{playerRows:[stat(WC,19,"KC","BUF",WCAT,80),{...stat(WC,19,"KC","BUF",WCAT,0,"00-0000003"),stats:kick}]});
+ const base={gameId:WC,team:"KC",opponent:"BUF",startAt:WCAT},src={season:2026,observedAt:made,sourceUrl:attribution.url,licenseUrl:attribution.licenseUrl};
+ const longest=more=>({...src,kind:"independent_nfl_specialist_history_v3",weeklyDigest:digest,rows:[{...base,playerId:"00-0000001",market:"rush_longest",value:30,opportunities:10,opportunityUnit:"carries"}],...more});
+ const fantasy=more=>({...src,kind:"independent_nfl_fantasy_components_v1",nativeDigest:digest,sourceDigest:"b".repeat(64),ruleSource:"https://www.prizepicks.com/playbook-article/how-to-play-prizepicks-nfl-fantasy-scoring-system",
+  rows:[{...base,playerId:"00-0000003",position:"K",market:"ppKickerFantasyHundredths",value:300,components:parts,participationBasis:"recorded_kick_attempt"}],...more});
+ const read=(compact=false)=>[...H.nflSpecialist(root,at,{compact}),...F.load(root,at,{compact})].map(r=>[r.eventId,r.market,r.value]);
+ // Unlabelled documents in the playoff folder and labelled ones among the regular season are both ignored.
+ put(root,"research/independent-nfl-specialist-v1/postseason",longest());put(root,"research/independent-nfl-specialist-v1",longest({postseason:true}));
+ put(root,"research/independent-nfl-fantasy-v1/postseason",fantasy());put(root,"research/independent-nfl-fantasy-v1",fantasy({postseason:true}));
+ a.deepEqual(read(),[]);
+ put(root,"research/independent-nfl-specialist-v1/postseason",longest({postseason:true}));put(root,"research/independent-nfl-fantasy-v1/postseason",fantasy({postseason:true}));
+ const want=[[WC,"rush_longest",30],[WC,"ppKickerFantasyHundredths",300]];a.deepEqual(read(),want);a.deepEqual(read(true),want);
+ a.deepEqual(H.nflSpecialist(root,"2027-01-18T10:04:00Z"),[]);
+}));

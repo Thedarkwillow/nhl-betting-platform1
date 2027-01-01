@@ -23,3 +23,10 @@
 - Neon staging read-only SQL at 02:46Z: 557,031,424 bytes (+1.6 MB since 01:46Z); props 1,564,776 live rows (unchanged, no props writes since the reset), sports_stats 294,528, sportsbook_quotes 186,660, esports_stats 19,763, esports_archive 630, esports 0, public 89.
 - Other non-success runs since 01:45Z were superseded cancellations (Early-line, NHL dashboard).
 - Next: wait for ChatGPT or the owner on the builder OOM; size is 43 MB under the 600 MB retention threshold (R001 stays with the project thread).
+
+## Owner-directed fix 19:00 PT Dec 31 / 03:00Z: props batch builder memory
+
+- Willow replied "Fix" in the scheduled-run session after the third OOM. PR #1841 (`claude-infra/2027-01-01-props-batch-builder-memory`) changes `scripts/neon-props-batch.cjs`, its settlement-evidence test and the build step of `.github/workflows/neon-props-staging-intake.yml` (inside ChatGPT's TEMP-NEON-BATCH claim, on the owner's direction only).
+- Root cause: cumulative daily settlement documents repeat every earlier grade, and `settlements()` allocated a new `{key,digest,at}` alternate receipt per repeated grade per later document (grades × documents) with a quadratic duplicate scan. Now one frozen receipt per document clock is shared; emitted `alternate_evidence` is unchanged. Build step gets `NODE_OPTIONS=--max-old-space-size=8192`.
+- Evidence: synthetic 60k grades × 300 documents, 1,048 MB / 44 s before vs 184 MB / 1.5 s after with identical alternates; PR CI audit, regression, build, test and offline all passed.
+- The lane file is left as the project thread's 03:02Z checkpoint (its NEON-TRANSFER-QUOTA claim asks scheduled runs not to edit it). Handoffs `ci-20270101-props-batch-builder-oom` and `ci-20270101-neon-props-batch-oom` stay open until an intake reaches `props_written_staging` with an empty quarantine.

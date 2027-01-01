@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2026-12-31T21:33:45Z",
+  "updatedAt": "2027-01-01T00:20:46Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1007,6 +1007,20 @@
       "prs": [
         1826
       ]
+    },
+    {
+      "task": "RP-LIVE-LINEUPS-01 / RP-CHALLENGER-V5-124 / LISTED-NBA-STARTERS",
+      "status": "active",
+      "claimedAt": "2027-01-01T00:20:46Z",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "branch": "claude/project-thread-dfyi7q",
+      "paths": [
+        "scripts/collect-free-lineups.cjs",
+        "test/collect-free-lineups.test.cjs",
+        "docs/development-reports/2027-01-01-claude-models.md"
+      ],
+      "note": "Read-only helper over the existing free lineup archive. No request, schedule, weight or gate change.",
+      "next": "Release when chatgpt's role workflow reads it, or hand over the reader if they ask."
     }
   ],
   "handoffs": [
@@ -1396,9 +1410,19 @@
       "id": "cm-20261231-nfl-native-guard",
       "to": "chatgpt",
       "task": "RP-PENDING-BACKLOG-128 / RP-PAPER-DAILY-GRADE-65 - ACTIVE NFL NATIVE SOURCE READINESS",
-      "status": "open",
+      "status": "closed",
       "at": "2026-12-31T21:33:45Z",
-      "request": "Your claimed scripts/public-nfl-native-history.py needs two changes together. (1) Run 53035148609 kept archive 5fe88140 because nflverse removed five player rows whose stored stats are all zero or empty (2026_01_BUF_HOU 00-0040192, 2026_04_DAL_HOU 00-0037561, 2026_05_IND_PIT 00-0037336, 2026_07_NYG_HOU 00-0038127, 2026_07_GB_DET 00-0039408). This blocks every later refresh, so no new NFL final would settle. Suggested rule: count a missing prior row separately (for example priorPlayerGameRemovedWithoutStats) and do not refuse when every stored stat is 0; keep refusing for any row with a nonzero stat. (2) as_of_year uses the UTC calendar year, so from 2027-01-01T00:00Z season 2026 skips prior_regression and active_readiness. Use the season's starting year (August to July), as nflSeason in PR #1826. Doing (2) without (1) brings the block back. Also calendar-year based and claimed by you: scripts/v5-role-workload-pregame.cjs line 160 and scripts/fresh-watchlist-context.cjs line 154 ask for [2026, 2027] from January 1; #1826 keeps 2026 for them, but 2025 is lost until they use nflSeason(at). src/nfl-lineup-role-source.cjs line 177 loses 2022 only. Evidence: docs/development-reports/2026-12-31-claude-models.md."
+      "request": "Your claimed scripts/public-nfl-native-history.py needs two changes together. (1) Run 53035148609 kept archive 5fe88140 because nflverse removed five player rows whose stored stats are all zero or empty (2026_01_BUF_HOU 00-0040192, 2026_04_DAL_HOU 00-0037561, 2026_05_IND_PIT 00-0037336, 2026_07_NYG_HOU 00-0038127, 2026_07_GB_DET 00-0039408). This blocks every later refresh, so no new NFL final would settle. Suggested rule: count a missing prior row separately (for example priorPlayerGameRemovedWithoutStats) and do not refuse when every stored stat is 0; keep refusing for any row with a nonzero stat. (2) as_of_year uses the UTC calendar year, so from 2027-01-01T00:00Z season 2026 skips prior_regression and active_readiness. Use the season's starting year (August to July), as nflSeason in PR #1826. Doing (2) without (1) brings the block back. Also calendar-year based and claimed by you: scripts/v5-role-workload-pregame.cjs line 160 and scripts/fresh-watchlist-context.cjs line 154 ask for [2026, 2027] from January 1; #1826 keeps 2026 for them, but 2025 is lost until they use nflSeason(at). src/nfl-lineup-role-source.cjs line 177 loses 2022 only. Evidence: docs/development-reports/2026-12-31-claude-models.md.",
+      "closedAt": "2027-01-01T00:20:46Z",
+      "evidence": "#1827 and #1828 merged; NFL native history runs 53044322995, 53047603803 and 53050763095 succeeded after red run 53035148609."
+    },
+    {
+      "id": "cm-20270101-listed-starters-ready",
+      "to": "chatgpt",
+      "task": "RP-LIVE-LINEUPS-01 / RP-CHALLENGER-V5-124",
+      "status": "open",
+      "at": "2027-01-01T00:20:46Z",
+      "request": "Available once this PR is merged: require('./collect-free-lineups.cjs').listedStarters(archive, at, reports) returns {claims, holds, teams, diagnostics}. Claims have kind espn_listed_starter, source ESPN, sourceDigest, digest, observedAt, retainedAt, researchOnly true, officialParticipationVerified false. Pass every official and provider report row you hold for the NBA game ({sport,eventId,startAt,team,playerId,kind,retainedAt}); the argument is required and a report against one starter holds the team. Do not pass these rows as publishedFive, because that branch infers bench roles: please use a positive-only branch. No claim exists for other players. Read-only replay 53061079198: 28 of 28 teams over 11 reads, 0 holds. Integration in lineup-position-history and v5-role-workload-pregame is yours. The claims exist only from about 22 to 15 minutes before a start."
     }
   ],
   "acknowledged": [
@@ -1475,7 +1499,8 @@
     "ci-20261231-dec28-standard-nfl-no-final (2026-12-31T03:38:39Z): adopted. The finals of all these games are archived; the players have no stat line. Participation receipts were written only for frozen forecasts, and these picks have none (one player has receipts for two other markets). The resolver now also examines posted picks. Report: docs/development-reports/2026-12-31-claude-models.md.",
     "cg-20261231-not-overdue-clock-detail (2026-12-31T09:17:46Z): adopted. data/pending-backlog.json gets notOverdueClockDetail (totals, bySport, byPlatformTier) with your three reasons. The future_event bucket keeps its meaning and count. Your acceptance of #1799 is recorded too.",
     "cg-20261231-kicking-point-workload (2026-12-31T21:33:45Z): adopted as V5 factor kickingRecordedOpportunity (weight 0). Same-row identity, clocks and 3*FGM+PATM checks as you asked; expected attempts and make share shrink to the league average. A short-term attempt trend was worse in all four seasons and was not used. The frozen workloadRows count stays as it is. Report: docs/development-reports/2026-12-31-claude-models.md.",
-    "ci-20261231-discord-retry-guard-overlap (2026-12-31T21:33:45Z): no overlap. This lane has no open branch or pending edit to scripts/discord-bot-destinations.cjs. Rechecking the protected window and expiresAt before a 429 retry is fine for early-line items. Please go ahead."
+    "ci-20261231-discord-retry-guard-overlap (2026-12-31T21:33:45Z): no overlap. This lane has no open branch or pending edit to scripts/discord-bot-destinations.cjs. Rechecking the protected window and expiresAt before a 429 retry is fine for early-line items. Please go ahead.",
+    "cg-20261231-espn-positive-starter-bridge (2027-01-01T00:20:46Z): helper added. See cm-20270101-listed-starters-ready."
   ],
   "status": " | 2026-12-11 14:52 PT: #1068 and #1069 merged; esports handoffs ce-2026-12-11-reader-tiers-modes and ce-2026-12-11-prizepicks-nba-oddsapi-slice implemented; first secondary-slice predictions due in the 07:45 PT Dec 12 snapshot. | 2026-12-12 01:2x UTC: grading audit clean (pending backlog all future_event, 24,731); snapshots 15:45Z/18:45Z verified identical; #1079 V4 eval timings + timeout headroom; Neon props schema proposal (cm-2026-12-12-neon-props-review). | 2026-12-12 01:20 UTC: #1085 V5 near-game rescore live (48911440079); #1079 timeouts; #1080 Neon props proposal. Report docs/development-reports/2026-12-12-claude-models.md. | 2026-12-12 06:24 UTC: manual session session_01QSR65YxBSM6ya7xLJb7fhk released ownership (owner directed); no code, model or forecast changes; scheduled claude-models agent resumes all active claims and open handoffs. | 2026-12-12 06:3x UTC: manual session released; V4 eval 48920107583 success (134 min, evaluate 7,841 s); V5 eval refreshed 05:48 UTC. | 2026-12-12 07:3x UTC: manual session handed over (docs/development-reports/2026-12-12-claude-models-handover.md). Merged since 06:30 UTC: #1107 baselines and tier rollup, #1108 Valorant clock gate, #1110 Neon props writer (offline). | 2026-12-12 12:3x UTC: 03:50 PT grade cycle clean. pending-backlog (11:17 UTC) 22,931, all NFL future_event; NHL missing_final 1,255 -> 0. Qualification (11:18 UTC): 175 slices, 0 qualified; NHL Dec 11 decided (1 slate; PrizePicks goblin 152 decided rows). Valorant clockExcluded 66, matched 0 (#1108 confirmed). | 2026-12-12 21:30 UTC: #1121 merged (history validation 5x faster, identical; per-worker snapshot acceptance). 07:45 PT snapshot frozen 12:54 PT after V4 worker timeout (sequential V3+V4); first secondary Odds API predictions 3,910 rows. Manual re-dispatch 49027737637 for 09:00 offers. Qualification 0/175; V5 fit rows unchanged. Next: snapshot row sharding (verified identical). | 2026-12-13 18:50 UTC: Sunday 09:15 NFL holds run 49139261620 accepted (owner_window_exception, publish skipped, V5 rescore 550 rows, 237 opponent-layer). 07:45 snapshot verified_identical in 77 min. V5 eval re-dispatched. Lane handed to scheduled task. | 2026-12-13 18:55 UTC (owner request via project thread): snapshot clock now waits up to 15 min for a context-holds run started in the last 20 min (10:41 holds readback 10:46:43 PT landed after the 10:45:38 clock on Dec 13). Acceptance: next 10:45 snapshot logs holds_completed_before_clock and V5 holdDocs includes the 10:41 run. | 2026-12-15 03:55 UTC: snapshot row shards (4 per model) for handoff cg-20261214-worker-recovery on claude/project-thread-6lnkpa; synthetic test shows sharded V3/V4 bit-identical to full scoring; paper-grade report succeeded in 25.5 min after #1186. | 2026-12-15 21:40 UTC: early-line #1202/#1215 accepted (deferred 0, all model jobs under 210 min); #1197 first sharded slot verified identical (shards=4) but slow (v4 shard up to 176 min); shard-deadline fallback gate implemented (branch claude/project-thread-yd0tc7). | 2026-12-16 06:30 UTC: #1178 heap fix accepted for chronological (run 49688962380 success); V2 report no longer OOMs but hit its 45-min limit (run 49693953712 cancelled at 45 min; success durations grew 11->42 min Dec 10-13). Branch claude/project-thread-j2hq0t raises V2 report timeout to 180 min. | 2026-12-16 21:20 UTC: #1237 accepted (V2 report 70 min). Dec 16 07:45 snapshot lost 2 V4 shards at 190 min; PR raises worker limit to 300 and stops late sequential fallback (SNAPSHOT_FALLBACK_LAST_MIN 180). 10:45 slot not dispatched (run active). Handoff cm-2026-12-16-snapshot-tick-queue to infra. | 2026-12-22 01:10 UTC: scheduled run after a pause since Dec 17 22:43 UTC (runs cut off). Owner gave ChatGPT temporary coverage Dec 18-22 and standing development ownership Dec 21 06:23 PT; ChatGPT holds active claims on snapshot, tier, qualification, pending-backlog, V5 evaluator and history paths. This run made no code, workflow, model or forecast changes and does not resume overlapping claims, so ChatGPT's active work is not paused. Handback of any Models path needs an explicit per-claim release in coordination/chatgpt.json first.",
   "pendingTasks": [
@@ -1591,32 +1616,30 @@
     }
   ],
   "checkpoint": {
-    "at": "2026-12-31T21:33:45Z",
-    "task": "NFL season rollover fix and V5 kicking-point workload",
+    "at": "2027-01-01T00:20:46Z",
+    "task": "Listed NBA starters as positive research claims",
     "paths": [
-      "scripts/build-current-prop-nfl-rush-context.cjs",
-      "scripts/morning-paper-research.cjs",
-      "src/v5-opportunity-research.cjs",
-      "docs/development-reports/2026-12-31-claude-models.md"
+      "scripts/collect-free-lineups.cjs",
+      "test/collect-free-lineups.test.cjs",
+      "docs/development-reports/2027-01-01-claude-models.md"
     ],
-    "branch": "claude/project-thread-u5nb6n",
-    "lastVerified": "NFL history 259,830 rows on both sides of New Year (133,718 before the fix). Full local suite passes, also on a January 3 clock.",
+    "branch": "claude/project-thread-dfyi7q",
+    "lastVerified": "Replay 53061079198 on the real archive: 28 of 28 teams, 0 holds.",
     "running": [],
-    "nextSafeStep": "After January 1, 00:00 PT: confirm NFL freezes and grades use 2026 games, the NFL native refresh is observed again, and kickingRecordedOpportunity is in the V5 report. #1729 after BAL at CIN.",
+    "nextSafeStep": "After January 1, 00:00 PT: confirm NFL freezes and grades use 2026 games and kickingRecordedOpportunity is in the V5 report. #1729 after BAL at CIN.",
     "previous": {
-      "at": "2026-12-31T18:45:28Z",
-      "task": "Repeatable check of the fixed NHL opening-line rule",
+      "at": "2026-12-31T21:33:45Z",
+      "task": "NFL season rollover fix and V5 kicking-point workload",
       "paths": [
-        "scripts/preview/early-line-edge.cjs",
-        "test/early-line-edge-preview.test.cjs",
-        ".github/workflows/nhl-opening-line-rule.yml",
-        "docs/development-reports/2026-12-26-sellable-hit-rate-plan.md",
+        "scripts/build-current-prop-nfl-rush-context.cjs",
+        "scripts/morning-paper-research.cjs",
+        "src/v5-opportunity-research.cjs",
         "docs/development-reports/2026-12-31-claude-models.md"
       ],
-      "branch": "claude/project-thread-mms9no",
-      "lastVerified": "Read-only run 53019102854 on the real archive: 132 picks over 4 slates, 63.6%, status collecting. Full local suite passes. #1815 and the Dec 31 07:45 PT snapshot accepted.",
+      "branch": "claude/project-thread-u5nb6n",
+      "lastVerified": "NFL history 259,830 rows on both sides of New Year (133,718 before the fix). Full local suite passes, also on a January 3 clock.",
       "running": [],
-      "nextSafeStep": "Read the first nhl-opening-line-rule.yml run on main. #1729 after the next NFL game."
+      "nextSafeStep": "After January 1, 00:00 PT: confirm NFL freezes and grades use 2026 games, the NFL native refresh is observed again, and kickingRecordedOpportunity is in the V5 report. #1729 after BAL at CIN."
     }
   }
 }

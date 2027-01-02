@@ -135,7 +135,7 @@ t('larger multisport reports retain schema validation and a scoped byte cap',()=
  const invalid='{}'+' '.repeat(8_000_001);
  a.throws(()=>validate(invalid,multi,at),/multisport_contract/);
  a.throws(()=>validate(invalid,file,at),/report size limit/);
- a.throws(()=>validate('{}'+' '.repeat(24_000_001),multi,at),/report size limit/);
+ a.throws(()=>validate('{}'+' '.repeat(40_000_001),multi,at),/report size limit/);
  a.throws(()=>validate(invalid,'data/unlisted.json',at),/allowlist/);
 });
 

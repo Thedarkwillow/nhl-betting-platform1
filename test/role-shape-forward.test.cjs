@@ -26,3 +26,10 @@ test("freeze archives an immutable document that the reader finds, and skips cap
   assert.equal(rep.soFar.n,1);assert.equal(rep.soFar.mean,1);assert.equal(rep.judgement.status,"collecting");
  }finally{C.todaysRows=old;}
 });
+test("the on-time snapshot dispatch starts a freeze, and only Tuesday's cron reports",()=>{
+ const fs=require("node:fs"),path=require("node:path"),wf=n=>fs.readFileSync(path.join(__dirname,"../.github/workflows",n),"utf8");
+ const y=wf("role-shape-forward.yml"),name=/^name: (.+)$/m.exec(wf("challenger-pregame-snapshot.yml"))[1];
+ assert.ok(y.includes("workflow_run:\n    workflows: ['"+name+"']\n    types: [requested]\n    branches: [main]"));
+ assert.ok(y.includes("github.event.workflow_run.event == 'workflow_dispatch'"));
+ assert.ok(y.includes("inputs.mode || (github.event.schedule == '20 21 * * 2' && 'report' || 'freeze')"));
+});

@@ -59,3 +59,22 @@ Accept when a 07:45 PT dispatch produces a run with status `frozen` before 08:50
 - Backlog at 05:36 UTC: 35,057 pending, none overdue (32,138 NFL, 2,919 NBA).
 - Qualification report at 05:09 UTC: 119 slices pass the gates, 70 beat a constant 50%, 114 on settled slates, 0 calibrated.
 - V4 report 53205453204 and tier report 53234062015 succeeded. No run of this lane failed since the last report. No new handoffs.
+
+# Claude Models, 2027-01-02 (15:15 UTC run)
+
+## The public board stopped publishing: size limit 24 MB to 40 MB
+
+From 14:26 UTC every completed board run (53310426227, 53310555923, 53312607994, 53312852310, 53315090300, 53316394619) ended with `report size limit`.
+The published board kept its 14:17 UTC state, with 5,015 NFL and 4,159 NHL rows and no NBA rows. The Discord delivery that follows each successful board
+run was skipped as well. No capture, forecast or grade was affected.
+
+Run 53312852310 evaluated 7,585 NBA rows beside those. At the measured 1,510 to 1,560 bytes a row that is about 25.9 MB. Rounding the averages would save
+about 0.9 MB, and also dropping the oldest season about 0.7 MB more, which still does not fit.
+
+- The limit for this one report is now 40 MB. The report contract already allows at most 25,000 rows, about 39 MB at today's row size.
+- The publisher's git buffer goes from 32 to 48 MiB. With the old buffer a report over 33.5 MB would be pushed and then fail its own readback. A new test
+  publishes a 36 MB report; it fails with the old buffer.
+
+The two files belong to claude-infrastructure, which released them for this change only. They return to its claim after merge.
+
+Accept when a board run on merged code publishes NBA rows.

@@ -135,7 +135,7 @@ t('larger multisport reports retain schema validation and a scoped byte cap',()=
  const invalid='{}'+' '.repeat(8_000_001);
  a.throws(()=>validate(invalid,multi,at),/multisport_contract/);
  a.throws(()=>validate(invalid,file,at),/report size limit/);
- a.throws(()=>validate('{}'+' '.repeat(24_000_001),multi,at),/report size limit/);
+ a.throws(()=>validate('{}'+' '.repeat(40_000_001),multi,at),/report size limit/);
  a.throws(()=>validate(invalid,'data/unlisted.json',at),/allowlist/);
 });
 
@@ -161,4 +161,8 @@ t('publish the browser-free shortlist atomically from validated board rows only'
  a.equal(pub.commit,git(remote,'rev-parse','main'));
  board.rows=[];board.generatedAt='2026-11-27T07:58:00Z';write(primary,full,JSON.stringify(board));
  await publish(primary,full,{now:()=>at});a.deepEqual(JSON.parse(git(remote,'show','main:'+small)).rows,[]);
+ // A board near the cap must also survive the git readback (larger than the former 32 MiB buffer).
+ board.generatedAt='2026-11-27T07:59:00Z';write(primary,full,JSON.stringify(board)+' '.repeat(36_000_000));
+ a.equal((await publish(primary,full,{now:()=>at})).status,'published_and_verified');
+ a.equal((await publish(primary,full,{now:()=>at})).status,'already_current_or_newer');
 }));

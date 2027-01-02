@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-01T21:20:22Z",
+  "updatedAt": "2027-01-02T03:18:17Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -281,7 +281,7 @@
       "prs": [
         1186
       ],
-      "next": "2026-12-23 18:20Z: V4 split accepted a second time. Run 51311844291 published after 5h48m wall time; development part 307 min, reserve 315 min, both close to the 355-min limit. If a part passes 330 min, split it by model group outside the frozen files. V3 run 51371778319 was still running. Earlier: First V4 split run 50991308941 (older code): prepare 10 min, reserve part 256 min, development part cancelled at its 355-min limit, nothing published. #1395 has since removed the discarded refits. V4 run 51061957966 was dispatched on main at that code. Acceptance: that run and one full V3 run publish a new generatedAt. If a part still passes about 300 min, split it by model group outside the frozen files.",
+      "next": "2027-01-02: paper-grade report limit 90 to 150 minutes (42 to 68 minutes in the last 23 successful runs, qualification near the end). If it passes 110 minutes, run the read-only research steps two at a time. Earlier: 2026-12-23 18:20Z: V4 split accepted a second time. Run 51311844291 published after 5h48m wall time; development part 307 min, reserve 315 min, both close to the 355-min limit. If a part passes 330 min, split it by model group outside the frozen files. V3 run 51371778319 was still running. Earlier: First V4 split run 50991308941 (older code): prepare 10 min, reserve part 256 min, development part cancelled at its 355-min limit, nothing published. #1395 has since removed the discarded refits. V4 run 51061957966 was dispatched on main at that code. Acceptance: that run and one full V3 run publish a new generatedAt. If a part still passes about 300 min, split it by model group outside the frozen files.",
       "note": "Every full V4 report since Dec 17 08:37 UTC was cancelled at the 355-minute limit (for example 50871927453, 50706012876, 50704044565). V3 took 338 minutes on Dec 21 (50806557765)."
     },
     {
@@ -1507,7 +1507,11 @@
       "task": "RP-QUALIFICATION-ARTIFACT-130 / bounded historical discovery continuation",
       "status": "open",
       "at": "2026-12-31T15:24:49Z",
-      "request": "Your path, so not edited here. In paper-grade run 52969270160 the historical discovery step took 347 s, downloaded 13.4 GB in 167 documents and recovered 0 of 20,894 targets. 16,620 forecasts in the same run's backlog are for games that have not started, and those cannot have a grade in any older document. Please consider leaving out targets whose startAt is after the report clock before dates are chosen in recoverHistorical (scripts/publish-paper-grade-performance.cjs), and check on the real archive that recoveredTargets and the report digest do not change. unresolvedTargets would then count only started games, so report the left-out ones separately."
+      "request": "Your path, so not edited here. In paper-grade run 52969270160 the historical discovery step took 347 s, downloaded 13.4 GB in 167 documents and recovered 0 of 20,894 targets. 16,620 forecasts in the same run's backlog are for games that have not started, and those cannot have a grade in any older document. Please consider leaving out targets whose startAt is after the report clock before dates are chosen in recoverHistorical (scripts/publish-paper-grade-performance.cjs), and check on the real archive that recoveredTargets and the report digest do not change. unresolvedTargets would then count only started games, so report the left-out ones separately.",
+      "correction": {
+        "at": "2027-01-02T03:18:17Z",
+        "note": "Leaving out future games would save nothing: run 53225160724 has futureOnlyTargetedDays 0 of 21 days. The step still took 382 s, read 14.5 GB in 175 documents and recovered 0 of 28,736 targets (13,946 started, 14,790 future). Better: remember, per older document digest and target set, that the search found nothing, and read only what is new."
+      }
     },
     {
       "id": "cm-20261231-nba-shot-proof-accepted",
@@ -1750,44 +1754,41 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-01T21:20:22Z",
-    "task": "Playoff results for longest-play, defensive and fantasy markets",
+    "at": "2027-01-02T03:18:17Z",
+    "task": "Raise the paper-grade report limit before it is reached",
     "paths": [
-      "scripts/independent-nfl-specialist-history.py",
-      "scripts/independent-nfl-fantasy-history.py",
-      "scripts/independent-nfl-fantasy-history.cjs",
-      "scripts/dfs-research-history.cjs (specialist reader only)",
-      "scripts/morning-nfl-rush-forward.cjs (game type only)",
-      "src/nfl-postseason.cjs",
-      ".github/workflows/independent-traditional-history-validation.yml (trigger paths only)",
-      "test/test_independent_nfl_specialist_history.py",
-      "test/nfl-postseason.test.cjs",
-      "test/morning-nfl-rush-forward.test.cjs"
+      ".github/workflows/paper-grade-performance.yml (report limit only)"
     ],
-    "branch": "claude/project-thread-2rbnm5",
-    "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,210 results read; all 66,144 regular-season results of 2025 unchanged. Backlog 20:22Z: 23,204, none overdue. 121 slices pass, 72 beat 50%, 0 calibrated.",
+    "branch": "claude/project-thread-y29aql",
+    "lastVerified": "Backlog 02:31Z: 40,467 pending, none overdue. January 1 10:45 PT snapshot 53182740883: 21,043 of 21,630 rows scored, verified identical.",
     "running": [
-      "V3 report 53182225850",
-      "V5 report 53194208236"
+      "paper-grade run 53233140183 (old limit)",
+      "V4 report 53205453204",
+      "tier report 53234062015"
     ],
-    "nextSafeStep": "Check data/daily-grade-2027-01-01.json on January 2 (#1842).",
+    "nextSafeStep": "On January 2: check data/daily-grade-2027-01-01.json (#1842) and the first role-shape forward forecasts (07:55 PT).",
     "previous": {
-      "at": "2027-01-01T18:30:19Z",
-      "task": "Archive NFL playoff games and keep their evaluation separate",
+      "at": "2027-01-01T21:20:22Z",
+      "task": "Playoff results for longest-play, defensive and fantasy markets",
       "paths": [
-        "scripts/nfl-postseason-history.py",
+        "scripts/independent-nfl-specialist-history.py",
+        "scripts/independent-nfl-fantasy-history.py",
+        "scripts/independent-nfl-fantasy-history.cjs",
+        "scripts/dfs-research-history.cjs (specialist reader only)",
+        "scripts/morning-nfl-rush-forward.cjs (game type only)",
         "src/nfl-postseason.cjs",
-        ".github/workflows/nfl-postseason-history.yml",
+        ".github/workflows/independent-traditional-history-validation.yml (trigger paths only)",
+        "test/test_independent_nfl_specialist_history.py",
         "test/nfl-postseason.test.cjs",
-        "test/test_nfl_postseason_history.py"
+        "test/morning-nfl-rush-forward.test.cjs"
       ],
-      "branch": "claude/project-thread-j40oqo",
-      "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,226 results read, no regular-season row changed. January 1 07:45 PT snapshot 53160846795: 12,158 of 12,158 rows, verified identical. Backlog 17:21Z: 23,204, none overdue.",
+      "branch": "claude/project-thread-2rbnm5",
+      "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,210 results read; all 66,144 regular-season results of 2025 unchanged. Backlog 20:22Z: 23,204, none overdue. 121 slices pass, 72 beat 50%, 0 calibrated.",
       "running": [
-        "tier report 53143781674 (on #1847 code)",
-        "V3 report 53160366204 (on #1847 code; V4 follows it)"
+        "V3 report 53182225850",
+        "V5 report 53194208236"
       ],
-      "nextSafeStep": "Confirm the tier, V3 and V4 reports publish (#1847), data/daily-grade-2027-01-01.json on January 2 (#1842), then pending task cm-nfl-playoff-context."
+      "nextSafeStep": "Check data/daily-grade-2027-01-01.json on January 2 (#1842)."
     }
   }
 }

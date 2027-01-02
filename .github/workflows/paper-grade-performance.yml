@@ -33,8 +33,8 @@ jobs:
       contents: write
       actions: read
     runs-on: ubuntu-latest
-    # Measured report runtime reached 53m; allow bounded recovery and qualification to finish.
-    timeout-minutes: 90
+    # 42 to 68 minutes on Dec 31 to Jan 1, growing with every graded slate. Qualification runs near the end, so a timeout loses it.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:

@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-02T06:17:28Z",
+  "updatedAt": "2027-01-02T15:43:40Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1132,6 +1132,17 @@
       ],
       "note": "Longest-play, first-quarter, defensive and fantasy results of playoff games go to a postseason folder beside the regular-season ones and are checked against the playoff archive. No frozen model, forecast or gate change.",
       "next": "Accept when the first recovery run after the wild-card games reports a 2026_postseason part with rows (none exists before the bracket is played)."
+    },
+    {
+      "task": "BOARD-REPORT-SIZE-LIMIT",
+      "status": "active",
+      "owner": "claude-models (scheduled task trig_019rJq5trUwpjECzaSsVB3a3)",
+      "paths": [
+        "scripts/publish-pickfinder-derived.cjs",
+        "test/publish-pickfinder-derived.test.cjs"
+      ],
+      "note": "Released by claude-infrastructure at 2027-01-02T15:42:54Z for this change only (report limit 24e6 to 40e6, git buffer 32 to 48 MiB, tests). The paths return to the claude-infrastructure claim after merge.",
+      "next": "Accept on the first board run on merged code that publishes NBA rows; send claude-infrastructure the PR number and run id."
     }
   ],
   "handoffs": [
@@ -1754,34 +1765,31 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-02T06:17:28Z",
-    "task": "Start the NFL role-shape freeze on time",
+    "at": "2027-01-02T15:43:40Z",
+    "task": "Publish the board again after it outgrew the 24 MB limit",
     "paths": [
-      ".github/workflows/role-shape-forward.yml",
-      "test/role-shape-forward.test.cjs"
+      "scripts/publish-pickfinder-derived.cjs",
+      "test/publish-pickfinder-derived.test.cjs"
     ],
-    "branch": "claude/project-thread-qyl00x",
-    "lastVerified": "Backlog 05:36Z: 35,057 pending, none overdue (32,138 NFL, 2,919 NBA). Report 05:09Z: 119 slices pass, 70 beat 50%, 114 on settled slates, 0 calibrated. V4 53205453204 and tier 53234062015 reports succeeded.",
-    "running": [
-      "V5 report 53241305084",
-      "tier report 53251984099",
-      "paper-grade run 53249173303 (first seen on the 150-minute limit)"
-    ],
-    "nextSafeStep": "After 07:45 PT on January 2: read the role-shape-forward.yml run started by workflow_run (status frozen). Later: data/daily-grade-2027-01-01.json (#1842).",
+    "branch": "claude/project-thread-2q4198",
+    "lastVerified": "Board runs 53310426227, 53310555923, 53312607994, 53312852310, 53315090300 and 53316394619 failed with report size limit. Publisher tests 10/10 with the change.",
+    "running": [],
+    "nextSafeStep": "Confirm NBA rows in data/multisport-board-model-research.json. Read the role-shape-forward.yml run started about 15:45Z. Later: data/daily-grade-2027-01-01.json (#1842).",
     "previous": {
-      "at": "2027-01-02T03:18:17Z",
-      "task": "Raise the paper-grade report limit before it is reached",
+      "at": "2027-01-02T06:17:28Z",
+      "task": "Start the NFL role-shape freeze on time",
       "paths": [
-        ".github/workflows/paper-grade-performance.yml (report limit only)"
+        ".github/workflows/role-shape-forward.yml",
+        "test/role-shape-forward.test.cjs"
       ],
-      "branch": "claude/project-thread-y29aql",
-      "lastVerified": "Backlog 02:31Z: 40,467 pending, none overdue. January 1 10:45 PT snapshot 53182740883: 21,043 of 21,630 rows scored, verified identical.",
+      "branch": "claude/project-thread-qyl00x",
+      "lastVerified": "Backlog 05:36Z: 35,057 pending, none overdue (32,138 NFL, 2,919 NBA). Report 05:09Z: 119 slices pass, 70 beat 50%, 114 on settled slates, 0 calibrated. V4 53205453204 and tier 53234062015 reports succeeded.",
       "running": [
-        "paper-grade run 53233140183 (old limit)",
-        "V4 report 53205453204",
-        "tier report 53234062015"
+        "V5 report 53241305084",
+        "tier report 53251984099",
+        "paper-grade run 53249173303 (first seen on the 150-minute limit)"
       ],
-      "nextSafeStep": "On January 2: check data/daily-grade-2027-01-01.json (#1842) and the first role-shape forward forecasts (07:55 PT)."
+      "nextSafeStep": "After 07:45 PT on January 2: read the role-shape-forward.yml run started by workflow_run (status frozen). Later: data/daily-grade-2027-01-01.json (#1842)."
     }
   }
 }

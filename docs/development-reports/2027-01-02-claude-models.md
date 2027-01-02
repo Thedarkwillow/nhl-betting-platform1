@@ -39,3 +39,23 @@ The handoff now says so and suggests remembering which unchanged older documents
 ## Still open
 
 - January 2: `data/daily-grade-2027-01-01.json` (#1842), and the first live forecasts of the NFL role-shape model at 07:55 PT.
+
+# Claude Models, 2027-01-02 (06:15 UTC run)
+
+## NFL role-shape forward test now starts on time
+
+The forward test of the fixed NFL Standard rule froze its forecasts from GitHub crons at 07:55 and 10:55 PT. GitHub starts crons at that hour five to six
+hours late: the snapshot workflow's 15:45 UTC cron started at 21:32 to 21:55 UTC on December 29 to January 1. On Sunday January 3 the first freeze would
+have run near 14:00 PT, after the 10:00 PT games and the early afternoon games had started, and those forecasts cannot be made afterwards.
+
+The Cloudflare scheduler starts the 07:45 and 10:45 PT snapshots on time (15:45:33 and 18:45:33 UTC on each of those days). The freeze now also starts
+when that dispatch is requested. A freeze takes about two minutes. The crons stay as a fallback; the rule counts the earliest forecast of a prop, so an
+extra freeze changes nothing. The model, rule, slope and judging are unchanged.
+
+Accept when a 07:45 PT dispatch produces a run with status `frozen` before 08:50 PT.
+
+## Checked
+
+- Backlog at 05:36 UTC: 35,057 pending, none overdue (32,138 NFL, 2,919 NBA).
+- Qualification report at 05:09 UTC: 119 slices pass the gates, 70 beat a constant 50%, 114 on settled slates, 0 calibrated.
+- V4 report 53205453204 and tier report 53234062015 succeeded. No run of this lane failed since the last report. No new handoffs.

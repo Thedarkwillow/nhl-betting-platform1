@@ -2,7 +2,7 @@
   "version": 1,
   "agent": "claude-models",
   "scope": "traditional sports, V5, Goblins and grading",
-  "updatedAt": "2027-01-02T03:18:17Z",
+  "updatedAt": "2027-01-02T06:17:28Z",
   "session": {
     "kind": "scheduled",
     "id": "trig_019rJq5trUwpjECzaSsVB3a3",
@@ -1107,7 +1107,7 @@
         "docs/development-reports/2027-01-01-standard-role-shape.md"
       ],
       "note": "Research challenger only. Frozen V1-V4, V5, snapshot scoring and the qualification gate are not edited.",
-      "checkpoint": "Replay run 53188749571 read for NFL boards: strong leans 54.0% of 1,235 PrizePicks and 54.1% of 1,171 Underdog, Brier 0.259 against V1's 0.265, shrunk 0.2493. Rule nfl-role-shape-v1 is fixed for games from 2027-01-02. Next: after merge, confirm role-shape-forward.yml logs status frozen on January 2 at 07:55 PT (dispatch mode=freeze outside the protected windows if the cron is late), then read the first Tuesday report. Do not change the rule or slope. The NFL opening-line half of the replay is still queued.",
+      "checkpoint": "2027-01-02: GitHub starts crons near 16 UTC five to six hours late (snapshot 15:45 cron at 21:49 on January 1), which would freeze after Sunday's first games. The freeze now also starts when Cloudflare dispatches the 07:45 and 10:45 PT snapshot. Accept when the January 2 or 3 07:45 PT dispatch produces a run with status frozen before 08:50 PT. Model, rule and slope unchanged. Earlier: Replay run 53188749571 read for NFL boards: strong leans 54.0% of 1,235 PrizePicks and 54.1% of 1,171 Underdog, Brier 0.259 against V1's 0.265, shrunk 0.2493. Rule nfl-role-shape-v1 is fixed for games from 2027-01-02. Next: after merge, confirm role-shape-forward.yml logs status frozen on January 2 at 07:55 PT (dispatch mode=freeze outside the protected windows if the cron is late), then read the first Tuesday report. Do not change the rule or slope. The NFL opening-line half of the replay is still queued.",
       "prs": [
         1855
       ]
@@ -1754,41 +1754,34 @@
     }
   ],
   "checkpoint": {
-    "at": "2027-01-02T03:18:17Z",
-    "task": "Raise the paper-grade report limit before it is reached",
+    "at": "2027-01-02T06:17:28Z",
+    "task": "Start the NFL role-shape freeze on time",
     "paths": [
-      ".github/workflows/paper-grade-performance.yml (report limit only)"
+      ".github/workflows/role-shape-forward.yml",
+      "test/role-shape-forward.test.cjs"
     ],
-    "branch": "claude/project-thread-y29aql",
-    "lastVerified": "Backlog 02:31Z: 40,467 pending, none overdue. January 1 10:45 PT snapshot 53182740883: 21,043 of 21,630 rows scored, verified identical.",
+    "branch": "claude/project-thread-qyl00x",
+    "lastVerified": "Backlog 05:36Z: 35,057 pending, none overdue (32,138 NFL, 2,919 NBA). Report 05:09Z: 119 slices pass, 70 beat 50%, 114 on settled slates, 0 calibrated. V4 53205453204 and tier 53234062015 reports succeeded.",
     "running": [
-      "paper-grade run 53233140183 (old limit)",
-      "V4 report 53205453204",
-      "tier report 53234062015"
+      "V5 report 53241305084",
+      "tier report 53251984099",
+      "paper-grade run 53249173303 (first seen on the 150-minute limit)"
     ],
-    "nextSafeStep": "On January 2: check data/daily-grade-2027-01-01.json (#1842) and the first role-shape forward forecasts (07:55 PT).",
+    "nextSafeStep": "After 07:45 PT on January 2: read the role-shape-forward.yml run started by workflow_run (status frozen). Later: data/daily-grade-2027-01-01.json (#1842).",
     "previous": {
-      "at": "2027-01-01T21:20:22Z",
-      "task": "Playoff results for longest-play, defensive and fantasy markets",
+      "at": "2027-01-02T03:18:17Z",
+      "task": "Raise the paper-grade report limit before it is reached",
       "paths": [
-        "scripts/independent-nfl-specialist-history.py",
-        "scripts/independent-nfl-fantasy-history.py",
-        "scripts/independent-nfl-fantasy-history.cjs",
-        "scripts/dfs-research-history.cjs (specialist reader only)",
-        "scripts/morning-nfl-rush-forward.cjs (game type only)",
-        "src/nfl-postseason.cjs",
-        ".github/workflows/independent-traditional-history-validation.yml (trigger paths only)",
-        "test/test_independent_nfl_specialist_history.py",
-        "test/nfl-postseason.test.cjs",
-        "test/morning-nfl-rush-forward.test.cjs"
+        ".github/workflows/paper-grade-performance.yml (report limit only)"
       ],
-      "branch": "claude/project-thread-2rbnm5",
-      "lastVerified": "Real 2025 playoffs: 13 of 13 games, 3,210 results read; all 66,144 regular-season results of 2025 unchanged. Backlog 20:22Z: 23,204, none overdue. 121 slices pass, 72 beat 50%, 0 calibrated.",
+      "branch": "claude/project-thread-y29aql",
+      "lastVerified": "Backlog 02:31Z: 40,467 pending, none overdue. January 1 10:45 PT snapshot 53182740883: 21,043 of 21,630 rows scored, verified identical.",
       "running": [
-        "V3 report 53182225850",
-        "V5 report 53194208236"
+        "paper-grade run 53233140183 (old limit)",
+        "V4 report 53205453204",
+        "tier report 53234062015"
       ],
-      "nextSafeStep": "Check data/daily-grade-2027-01-01.json on January 2 (#1842)."
+      "nextSafeStep": "On January 2: check data/daily-grade-2027-01-01.json (#1842) and the first role-shape forward forecasts (07:55 PT)."
     }
   }
 }

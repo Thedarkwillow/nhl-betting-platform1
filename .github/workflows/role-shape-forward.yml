@@ -1,10 +1,16 @@
 name: NFL role-shape forward test
 # Freezes role-shape forecasts for today's NFL Standard offers after each capture window (07:55 and 10:55 PST), and grades
-# them on Tuesdays. Restricted archive writes under morning/role-shape-v1 only; logs counts and rates only. Research only.
+# them on Tuesdays. GitHub starts crons around 16 UTC five to six hours late (after Sunday's first games), so the 07:45 and
+# 10:45 PT snapshot dispatch, which Cloudflare starts on time, also starts a freeze; the crons stay as the fallback and the
+# earliest forecast of a prop counts. Restricted archive writes under morning/role-shape-v1 only; logs counts and rates only. Research only.
 on:
   workflow_dispatch:
     inputs:
       mode: {type: choice, options: [freeze, report], default: report}
+  workflow_run:
+    workflows: ['Challenger pregame predictions (immutable)']
+    types: [requested]
+    branches: [main]
   schedule:
     - cron: '55 15 * * *'
     - cron: '55 18 * * *'
@@ -16,7 +22,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   run:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
